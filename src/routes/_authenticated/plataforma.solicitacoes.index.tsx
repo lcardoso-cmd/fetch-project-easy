@@ -1,3 +1,4 @@
+import { TrialInbox } from "@/components/marketing/trial-inbox";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
@@ -80,6 +81,7 @@ function PlatformRequests() {
         </div>
       </div>
 
+      <TrialInbox />
       <div className="flex flex-wrap gap-3">
         <Input
           placeholder="Buscar por título..."

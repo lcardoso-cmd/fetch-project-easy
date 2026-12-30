@@ -28,9 +28,9 @@ export const PITCH = {
 
   hero: {
     eyebrow: "B2B Consulting / Tecnologia",
-    title: "Análise documental para o trabalho jurídico.",
+    title: "Dos autos à minuta, com a fonte à vista.",
     subtitle:
-      "O JurisMind AI reúne autos, prazos e tarefas por caso. O advogado pode consultar os documentos com apoio de IA e conferir as fontes antes de usar a resposta.",
+      "O JurisMind AI compara documentos, aponta onde conferir cada informação e prepara uma minuta para sua revisão. A equipe acompanha prazos e tarefas no mesmo caso.",
     highlight: "Um agente com o contexto do caso. O advogado sempre no controle.",
   },
 
@@ -104,7 +104,7 @@ export const PITCH = {
       },
     ] satisfies PitchItem[],
     ctaPrimary: "Ver o guia completo",
-    ctaSecondary: "Testar grátis por 30 dias",
+    ctaSecondary: "Solicitar convite",
   },
 
   deliverables: {
@@ -267,11 +267,11 @@ export const PITCH = {
   },
 
   cta: {
-    title: "Acesso ao JurisMind AI",
+    title: "Experimente o JurisMind no seu escritório.",
     subtitle:
-      "A B2B Consulting está validando a plataforma com escritórios convidados. Se você já tem acesso, entre com o e-mail do seu escritório.",
-    button: "Entrar no JurisMind",
-    note: "Acesso exclusivo por convite.",
+      "Cadastre seu interesse. A equipe da B2B Consulting analisará o pedido e usará seu e-mail para tratar do acesso por convite.",
+    button: "Experimentar o JurisMind",
+    note: "Acesso por convite. O cadastro não gera cobrança.",
     authenticatedTitle: "Continue seu trabalho no JurisMind.",
     authenticatedSubtitle: "Acesse seus casos, documentos e recursos de inteligência jurídica.",
   },
@@ -284,3 +284,37 @@ export const PITCH = {
 } as const;
 
 export type Pitch = typeof PITCH;
+
+export const OFFICE = {
+  label: "IA para escritórios de advocacia",
+  demo: {
+    title: "Reclamação trabalhista",
+    question: "As horas extras registradas foram pagas?",
+    summary: "Os cartões de ponto registram 67h30 de horas extras. Os recibos indicam o pagamento de 20h.",
+    caption: "Diferença a conferir",
+    gap: "47h30",
+    period: "Jan a mar de 2024",
+    sources: [
+      ["Cartões de ponto", "Horas extras registradas", "22h30", "18h20", "26h40", "67h30"],
+      ["Recibos de pagamento", "Horas extras pagas", "8h00", "6h00", "6h00", "20h00"],
+    ],
+    differences: ["14h30", "12h20", "20h40", "47h30"],
+    months: ["Janeiro", "Fevereiro", "Março", "Total"],
+    brief: "Entre janeiro e março de 2024, o confronto dos cartões de ponto com os recibos de pagamento indica uma diferença de 47 horas e 30 minutos. Antes de concluir pela existência de saldo, cabe verificar se houve compensação ou pagamento em outra competência.",
+    task: "Conferir o banco de horas e os recibos dos meses seguintes.",
+  },
+  work: [
+    ["Radar de processos", "Consulte publicações do DJEN pela OAB e identifique processos para acompanhar. A consulta cobre as comunicações públicas do período selecionado."],
+    ["Análise e redação", "Compare versões de um contrato, localize trechos nos autos e prepare peças editáveis. Confira os precedentes nos links dos tribunais."],
+    ["Prazos e equipe", "Vincule tarefas ao caso, defina responsáveis e acompanhe a agenda. Controle quem pode consultar cada caso."],
+    ["Propostas e clientes", "Organize oportunidades comerciais, prepare propostas de honorários e acompanhe as versões enviadas ao cliente."],
+    ["Comunicação do escritório", "Prepare apresentações para reuniões e rascunhos de conteúdo para os canais do escritório. Revise o material antes de divulgar."],
+    ["Gestão do uso de IA", "Acompanhe o consumo por usuário, os custos estimados e o orçamento mensal do escritório."],
+  ],
+  faq: [
+    ["Como começo a experimentar?", "Explore o exemplo interativo nesta página. Para usar o JurisMind com o seu escritório, solicite um convite. Após a aprovação, o link enviado ao e-mail informado permite concluir o cadastro."],
+    ["Preciso enviar um processo para pedir o convite?", "Não. Basta informar seu nome e e-mail profissional. O nome do escritório é opcional. A demonstração usa dados fictícios."],
+    ["Como confiro uma resposta da IA?", "Abra as referências da resposta e leia os trechos nos documentos do caso. Confira também as páginas citadas e os cálculos antes de usar o conteúdo em uma peça."],
+    ["O Radar encontra todos os processos da minha OAB?", "O Radar pesquisa publicações do DJEN no período consultado. Processos sem publicação nesse intervalo podem ficar de fora. Mantenha a conferência nos canais oficiais."],
+  ],
+} as const;
