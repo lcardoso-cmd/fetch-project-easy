@@ -48,7 +48,7 @@ function PermissionsHelpPage() {
   const canManagePermissions = hasOrgPermission("permissions.manage");
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6 p-4 sm:p-6">
+    <div className="mx-auto max-w-4xl space-y-6">
       <div className="flex items-center gap-3">
         <Button asChild variant="ghost" size="sm">
           <Link to="/painel">
@@ -63,7 +63,7 @@ function PermissionsHelpPage() {
           <ShieldCheck className="h-3.5 w-3.5" />
           Central de permissões
         </div>
-        <h1 className="font-heading text-2xl font-bold sm:text-3xl">
+        <h1 className="text-page-title text-[var(--ink)] [overflow-wrap:anywhere]">
           Como liberar permissões no JurisMind
         </h1>
         <p className="text-ui text-muted-foreground">

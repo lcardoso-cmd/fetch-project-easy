@@ -190,18 +190,18 @@ function MarketingPage() {
     }
   };
 
-  const filenameBase = form.topic.trim().slice(0, 40).replace(/[^\w\-]+/g, "-").replace(/^-+|-+$/g, "") || "post";
+  const filenameBase = form.topic.trim().slice(0, 40).replace(/[^\w-]+/g, "-").replace(/^-+|-+$/g, "") || "post";
 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-bold font-heading tracking-tight">Marketing Jurídico</h1>
+        <h1 className="text-page-title text-[var(--ink)] [overflow-wrap:anywhere]">Marketing jurídico</h1>
         <p className="mt-1 text-muted-foreground">
-          Gerador alinhado ao Provimento 205/2021 da OAB — texto editável + artes 16:9 e 9:16 prontas para publicar.
+          Prepare textos e artes para revisão pelo escritório.
         </p>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[380px_1fr]">
+      <div className="grid gap-6 xl:grid-cols-[360px_minmax(0,1fr)]">
         <Card className="h-fit">
           <CardHeader>
             <CardTitle className="font-heading flex items-center gap-2">

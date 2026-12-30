@@ -83,7 +83,7 @@ function UsagePage() {
         </CardHeader>
         <CardContent className="p-0">
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table data-view="records" className="w-full text-sm">
               <thead className="bg-muted/50 text-xs uppercase text-muted-foreground">
                 <tr>
                   <th className="px-4 py-2 text-left">Cliente</th>
@@ -95,7 +95,7 @@ function UsagePage() {
               <tbody>
                 {(data ?? []).map((r) => (
                   <tr key={r.organization_id} className="border-t hover:bg-muted/40">
-                    <td className="px-4 py-2 font-medium">
+                    <td data-label="Cliente" className="px-4 py-2 font-medium">
                       {r.organization_id === "sem-organizacao" ? (
                         r.organization_name
                       ) : (
@@ -108,11 +108,11 @@ function UsagePage() {
                         </Link>
                       )}
                     </td>
-                    <td className="px-4 py-2 text-right tabular-nums">{r.calls}</td>
-                    <td className="px-4 py-2 text-right tabular-nums">
+                    <td data-label="Chamadas" className="px-4 py-2 text-right tabular-nums">{r.calls}</td>
+                    <td data-label="Tokens" className="px-4 py-2 text-right tabular-nums">
                       {r.tokens.toLocaleString("pt-BR")}
                     </td>
-                    <td className="px-4 py-2 text-right tabular-nums">${r.costUsd.toFixed(2)}</td>
+                    <td data-label="Custo (USD)" className="px-4 py-2 text-right tabular-nums">${r.costUsd.toFixed(2)}</td>
                   </tr>
                 ))}
                 {!isLoading && (data ?? []).length === 0 && (

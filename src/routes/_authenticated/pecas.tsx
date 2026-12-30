@@ -11,7 +11,7 @@ function DrafterPage() {
     <div className="space-y-6">
       <PageHeader
         title="Gerador de documentos"
-        subtitle="Minutas redigidas a partir dos documentos já processados do caso."
+        subtitle="Escolha o caso e o tipo de documento. A minuta usa os arquivos já processados."
       />
       <PieceGenerator />
     </div>

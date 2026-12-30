@@ -308,7 +308,7 @@ function RequestForm({ draftKey }: { draftKey: string }) {
       </Button>
 
       <div className="space-y-1">
-        <h1 className="text-2xl font-bold tracking-tight">Solicitar proposta à B2B</h1>
+        <h1 className="text-page-title text-[var(--ink)] [overflow-wrap:anywhere]">Solicitar proposta à B2B</h1>
         <p className="text-sm text-muted-foreground">
           Descreva sua demanda. A equipe da B2B retorna com um plano de trabalho e proposta
           comercial.

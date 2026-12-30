@@ -234,7 +234,7 @@ function CaseWorkspacePage() {
         </Button>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
-            <h1 className="font-heading text-xl font-medium tracking-tight break-words">
+            <h1 className="text-page-title text-[var(--ink)] [overflow-wrap:anywhere]">
               {caseData.title}
             </h1>
             {caseData.client_name && (
@@ -255,20 +255,20 @@ function CaseWorkspacePage() {
       {canUseAi && (
         <section
           aria-label="JurisMind AI neste caso"
-          className="rounded-xl bg-[#000038] p-5 text-white shadow-sm ring-1 ring-white/15"
+          className="jm-case-shortcuts"
         >
           <div className="flex flex-wrap items-start justify-between gap-4">
-            <div className="flex min-w-0 items-start gap-3">
+            <div className="flex min-w-0 flex-[1_1_15rem] items-start gap-3">
               <JurisMindMark
-                size={40}
-                context={JURISMIND_CONTEXT.chipDark}
+                size={28}
+                context={JURISMIND_CONTEXT.header}
                 className="shrink-0"
               />
               <div className="min-w-0">
                 <h2 className="font-heading text-lg font-medium">
-                  Perguntar ao JurisMind sobre este caso
+                  JurisMind AI
                 </h2>
-                <p className="mt-1 text-sm text-white/75">
+                <p className="mt-1 text-sm text-muted-foreground">
                   {readyDocIds.length > 0
                     ? `${readyDocIds.length} ${readyDocIds.length === 1 ? "documento" : "documentos"} deste caso já podem ser consultados, com as fontes citadas na resposta.`
                     : "Envie documentos ao caso para que as respostas venham com as fontes citadas."}
@@ -280,13 +280,15 @@ function CaseWorkspacePage() {
               onClick={() => openAi()}
               aria-haspopup="dialog"
               aria-expanded={aiOpen}
-              className="bg-[#00FFFF] font-medium text-[#000038] hover:bg-[#00FFFF]/85"
+              className="shrink-0"
             >
-              Abrir JurisMind
+              Consultar caso
             </Button>
           </div>
 
-          <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+          <details className="mt-3">
+            <summary className="w-fit py-2">Ações com IA</summary>
+          <div className="grid gap-1 sm:grid-cols-2 xl:grid-cols-4">
             {[
               {
                 label: "Analisar documentos",
@@ -313,12 +315,13 @@ function CaseWorkspacePage() {
                 key={a.label}
                 type="button"
                 onClick={() => openAi(a.prompt)}
-                className="rounded-lg border border-white/25 bg-white/5 px-3 py-2.5 text-left text-[15px] font-medium text-white transition hover:border-[#00FFFF]/70 hover:bg-white/10"
+                className="min-h-11 rounded px-3 text-left text-sm font-medium text-foreground hover:bg-muted"
               >
                 {a.label}
               </button>
             ))}
           </div>
+          </details>
         </section>
       )}
 

@@ -120,7 +120,7 @@ function ExpertOpinionPage() {
             <Microscope className="h-5 w-5 text-primary" strokeWidth={1.5} /> Parecer Técnico
           </span>
         }
-        subtitle="Área do escritório para solicitar e acompanhar pareceres técnicos elaborados pela B2B Consulting."
+        subtitle="Solicite um parecer à B2B Consulting e acompanhe a resposta."
       />
 
 

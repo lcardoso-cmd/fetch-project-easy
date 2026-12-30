@@ -88,7 +88,7 @@ function ConsumoPage() {
   return (
     <div className="space-y-6 max-w-5xl">
       <div>
-        <h1 className="font-heading text-xl font-medium tracking-tight">Consumo de IA</h1>
+        <h1 className="text-page-title text-[var(--ink)] [overflow-wrap:anywhere]">Consumo de IA</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           {data?.scope === "workspace"
             ? "Consumo agregado do escritório (todos os usuários) com estimativa de custo."
@@ -240,7 +240,7 @@ function ConsumoPage() {
                 </CardDescription>
               </CardHeader>
               <CardContent className="p-0">
-                <table className="w-full text-sm">
+                <table data-view="records" className="w-full text-sm">
                   <thead className="bg-muted/40 text-xs uppercase tracking-wide text-muted-foreground">
                     <tr>
                       <th className="text-left px-4 py-2 font-medium">Usuário</th>
@@ -253,21 +253,21 @@ function ConsumoPage() {
                   <tbody className="divide-y">
                     {data.by_user.map((u) => (
                       <tr key={u.user_id}>
-                        <td className="px-4 py-2">
+                        <td data-label="Usuário" className="px-4 py-2">
                           <div className="font-medium">{u.name}</div>
                           {u.email && (
                             <div className="text-xs text-muted-foreground">{u.email}</div>
                           )}
                         </td>
-                        <td className="px-4 py-2 text-right tabular-nums">{fmtInt(u.calls)}</td>
-                        <td className="px-4 py-2 text-right tabular-nums">
+                        <td data-label="Chamadas" className="px-4 py-2 text-right tabular-nums">{fmtInt(u.calls)}</td>
+                        <td data-label="Tokens" className="px-4 py-2 text-right tabular-nums">
                           {fmtInt(u.total_tokens)}
                         </td>
-                        <td className="px-4 py-2 text-right tabular-nums">
+                        <td data-label="Custo (USD)" className="px-4 py-2 text-right tabular-nums">
                           {fmtUsd(u.cost_usd)}
                         </td>
                         {rate > 0 && (
-                          <td className="px-4 py-2 text-right tabular-nums">
+                          <td data-label="Custo (BRL)" className="px-4 py-2 text-right tabular-nums">
                             {fmtBrl(u.cost_usd, rate)}
                           </td>
                         )}

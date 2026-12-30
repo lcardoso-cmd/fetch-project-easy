@@ -73,7 +73,7 @@ function PlatformRequests() {
               <ArrowLeft className="mr-2 h-4 w-4" /> Plataforma
             </Link>
           </Button>
-          <h1 className="text-2xl font-bold tracking-tight mt-2">Solicitações B2B</h1>
+          <h1 className="text-page-title text-[var(--ink)] [overflow-wrap:anywhere]">Solicitações B2B</h1>
           <p className="text-sm text-muted-foreground">
             Pedidos de contratação enviados pelos escritórios clientes.
           </p>

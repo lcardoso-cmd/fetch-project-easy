@@ -121,7 +121,7 @@ function SubscriptionsPage() {
         </CardHeader>
         <CardContent className="p-0">
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table data-view="records" className="w-full text-sm">
               <thead className="bg-muted/50 text-xs uppercase text-muted-foreground">
                 <tr>
                   <th className="px-4 py-2 text-left">Cliente</th>
@@ -138,9 +138,9 @@ function SubscriptionsPage() {
               <tbody>
                 {(data ?? []).map((s) => (
                   <tr key={s.id} className="border-t hover:bg-muted/40">
-                    <td className="px-4 py-2 font-medium">{s.organization_name}</td>
-                    <td className="px-4 py-2">{s.plan_name ?? "—"}</td>
-                    <td className="px-4 py-2">
+                    <td data-label="Cliente" className="px-4 py-2 font-medium">{s.organization_name}</td>
+                    <td data-label="Plano" className="px-4 py-2">{s.plan_name ?? "—"}</td>
+                    <td data-label="Situação" className="px-4 py-2">
                       <StatusPill status={s.status} kind="subscription" />
                       {s.cancel_at_period_end && (
                         <div className="mt-1 text-xs text-muted-foreground">
@@ -148,22 +148,22 @@ function SubscriptionsPage() {
                         </div>
                       )}
                     </td>
-                    <td className="px-4 py-2">
+                    <td data-label="Ciclo" className="px-4 py-2">
                       {BILLING_INTERVAL_LABELS[(s.billing_interval as BillingInterval) ?? "month"]}
                     </td>
-                    <td className="px-4 py-2 text-right">
+                    <td data-label="Valor" className="px-4 py-2 text-right">
                       <Money cents={s.amount_cents} currency={s.currency} />
                     </td>
-                    <td className="px-4 py-2 text-right">
+                    <td data-label="MRR" className="px-4 py-2 text-right">
                       <Money cents={s.mrr_cents} />
                     </td>
-                    <td className="px-4 py-2 text-muted-foreground">
+                    <td data-label="Vigência" className="px-4 py-2 text-muted-foreground">
                       {dateBR(s.current_period_start)} → {dateBR(s.current_period_end)}
                     </td>
-                    <td className="px-4 py-2">
+                    <td data-label="Origem" className="px-4 py-2">
                       <ProviderBadge provider={s.provider} />
                     </td>
-                    <td className="px-4 py-2 text-right">
+                    <td data-label="Ações" className="px-4 py-2 text-right">
                       <Link to="/plataforma/clientes/$id" params={{ id: s.organization_id }}>
                         <Button variant="ghost" size="sm">
                           Abrir

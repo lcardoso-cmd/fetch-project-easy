@@ -81,14 +81,14 @@ function PlatformOverview() {
       )}
 
       <section
-        className="grid gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-3"
+        className="jm-finance grid gap-px overflow-hidden border-y bg-border sm:grid-cols-3"
         aria-label="Financeiro do mês"
       >
         {(
           [
             ["Recebimentos do mês", data?.receivedCents],
             ["Faturas em aberto", data?.openInvoiceCents],
-            ["Do total em aberto, vencido", data?.overdueInvoiceCents],
+            ["Em atraso", data?.overdueInvoiceCents],
           ] as const
         ).map(([label, value]) => (
           <div key={label} className="bg-card px-5 py-5">
@@ -101,7 +101,7 @@ function PlatformOverview() {
       </section>
 
       {data && (
-        <section className="overflow-hidden rounded-xl border bg-card">
+        <section className="overflow-hidden rounded-md border bg-card">
           <h2 className="px-5 py-4 text-lg font-semibold">Escritórios que exigem atenção</h2>
           {data.attention.length === 0 && (
             <p className="border-t px-5 py-4 text-sm text-muted-foreground">
@@ -123,7 +123,7 @@ function PlatformOverview() {
         </section>
       )}
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="jm-metrics grid grid-cols-2 gap-px border-y bg-border xl:grid-cols-4">
         <KpiCard label="Receita anual projetada" value={dash ?? formatMoneyCents(data?.arrCents)} />
         <KpiCard
           icon={<Building2 className="h-4 w-4" />}

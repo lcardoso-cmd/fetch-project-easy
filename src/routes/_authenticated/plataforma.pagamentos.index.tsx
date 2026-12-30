@@ -96,7 +96,7 @@ function PaymentsPage() {
         </CardHeader>
         <CardContent className="p-0">
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table data-view="records" className="w-full text-sm">
               <thead className="bg-muted/50 text-xs uppercase text-muted-foreground">
                 <tr>
                   <th className="px-4 py-2 text-left">Data</th>
@@ -111,8 +111,8 @@ function PaymentsPage() {
               <tbody>
                 {(data ?? []).map((p) => (
                   <tr key={p.id} className="border-t hover:bg-muted/40">
-                    <td className="px-4 py-2">{dateBR(p.paid_at)}</td>
-                    <td className="px-4 py-2">
+                    <td data-label="Data" className="px-4 py-2">{dateBR(p.paid_at)}</td>
+                    <td data-label="Cliente" className="px-4 py-2">
                       <Link
                         to="/plataforma/clientes/$id"
                         params={{ id: p.organization_id }}
@@ -121,17 +121,17 @@ function PaymentsPage() {
                         {p.organization_name}
                       </Link>
                     </td>
-                    <td className="px-4 py-2 text-right">
+                    <td data-label="Valor" className="px-4 py-2 text-right">
                       <Money cents={p.amount_cents} />
                     </td>
-                    <td className="px-4 py-2">
+                    <td data-label="Situação" className="px-4 py-2">
                       <StatusPill status={p.status} kind="payment" />
                     </td>
-                    <td className="px-4 py-2">{p.method_summary ?? p.method ?? "—"}</td>
-                    <td className="px-4 py-2">
+                    <td data-label="Meio" className="px-4 py-2">{p.method_summary ?? p.method ?? "—"}</td>
+                    <td data-label="Origem" className="px-4 py-2">
                       <ProviderBadge provider={p.provider} />
                     </td>
-                    <td className="px-4 py-2 text-muted-foreground">
+                    <td data-label="Referência" className="px-4 py-2 text-muted-foreground">
                       {p.reference ?? p.failure_reason ?? "—"}
                     </td>
                   </tr>

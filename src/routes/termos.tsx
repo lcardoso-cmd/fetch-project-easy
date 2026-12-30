@@ -30,33 +30,33 @@ function TermsPage() {
         <Link to="/" className="text-sm text-muted-foreground hover:text-foreground">
           ← Voltar à página inicial
         </Link>
-        <h1 className="mt-6 font-heading text-3xl font-bold tracking-tight text-foreground md:text-4xl">
+        <h1 className="mt-6 text-page-title text-[var(--ink)]">
           Termos de uso
         </h1>
         <div className="mt-8 space-y-6 text-sm leading-relaxed text-muted-foreground">
           <section>
-            <h2 className="font-heading text-lg font-bold text-foreground">Objeto</h2>
+            <h2 className="text-section-title text-[var(--ink)]">Objeto</h2>
             <p className="mt-2">
               O JurisMind AI é uma plataforma de inteligência jurídica que organiza casos,
               documentos, produção jurídica e governança de uso de inteligência artificial.
             </p>
           </section>
           <section>
-            <h2 className="font-heading text-lg font-bold text-foreground">Contas e acessos</h2>
+            <h2 className="text-section-title text-[var(--ink)]">Contas e acessos</h2>
             <p className="mt-2">
               Cada escritório é responsável pelos usuários que cadastra, pelas permissões concedidas
               e pela guarda das credenciais de acesso.
             </p>
           </section>
           <section>
-            <h2 className="font-heading text-lg font-bold text-foreground">Teste gratuito</h2>
+            <h2 className="text-section-title text-[var(--ink)]">Teste gratuito</h2>
             <p className="mt-2">
               O período de avaliação é de 30 dias a partir da criação da conta e serve para o
               escritório conhecer os recursos da plataforma.
             </p>
           </section>
           <section>
-            <h2 className="font-heading text-lg font-bold text-foreground">
+            <h2 className="text-section-title text-[var(--ink)]">
               Utilização dos recursos de IA
             </h2>
             <p className="mt-2">
@@ -66,14 +66,14 @@ function TermsPage() {
             </p>
           </section>
           <section>
-            <h2 className="font-heading text-lg font-bold text-foreground">Conteúdo do escritório</h2>
+            <h2 className="text-section-title text-[var(--ink)]">Conteúdo do escritório</h2>
             <p className="mt-2">
               Os documentos e conteúdos enviados permanecem de titularidade do escritório e são
               utilizados para operar as funcionalidades contratadas.
             </p>
           </section>
           <section>
-            <h2 className="font-heading text-lg font-bold text-foreground">Contato</h2>
+            <h2 className="text-section-title text-[var(--ink)]">Contato</h2>
             <p className="mt-2">
               Dúvidas sobre estes termos podem ser enviadas para{" "}
               <a className="text-foreground underline" href="mailto:contato@b2bconsulting.com.br">

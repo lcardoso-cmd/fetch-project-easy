@@ -155,6 +155,14 @@ function PlansPage() {
       )}
 
       {isLoading && <p className="text-sm text-muted-foreground">Carregando planos…</p>}
+      {!isLoading && !error && data?.length === 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Nenhum plano cadastrado</CardTitle>
+            <CardDescription>Use “Novo plano” para definir preço, periodicidade e limites de uso.</CardDescription>
+          </CardHeader>
+        </Card>
+      )}
 
       <div className="grid gap-4 lg:grid-cols-2">
         {(data ?? []).map((p) => (

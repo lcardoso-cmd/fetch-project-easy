@@ -846,9 +846,9 @@ function NewCasePage() {
             <ArrowLeft className="mr-1 h-4 w-4" /> Voltar
           </Link>
         </Button>
-        <h1 className="text-3xl font-bold font-heading tracking-tight">Novo caso</h1>
+        <h1 className="text-page-title text-[var(--ink)] [overflow-wrap:anywhere]">Novo caso</h1>
         <p className="mt-1 text-muted-foreground">
-          Importe um documento para preencher automaticamente, ou preencha manualmente.
+          Preencha os dados abaixo ou comece por um documento.
         </p>
       </div>
 
@@ -858,10 +858,9 @@ function NewCasePage() {
           <CardHeader>
             <CardTitle className="text-lg flex items-center gap-2">
               <JurisMindMark size={20} context={JURISMIND_CONTEXT.inlineLight} /> Importar documento
-              (opcional)
             </CardTitle>
             <CardDescription>
-              Envie a petição, contrato ou processo. O JurisMind lê e preenche os campos abaixo.
+              Opcional. Use uma petição, contrato ou processo para sugerir os dados do caso. Confira antes de salvar.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -871,7 +870,7 @@ function NewCasePage() {
                   <button
                     type="button"
                     onClick={() => setPreviewOpen(true)}
-                    className="flex items-center gap-2 min-w-0 text-left hover:text-accent transition-colors"
+                    className="flex items-center gap-2 min-w-0 text-left hover:text-[var(--jm-action)] transition-colors"
                     title="Clique para visualizar o documento"
                   >
                     <FileText className="h-4 w-4 shrink-0 text-muted-foreground" />
@@ -973,12 +972,12 @@ function NewCasePage() {
                   const f = e.dataTransfer.files?.[0];
                   if (f && !extracting) handleFile(f);
                 }}
-                className="flex flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-border bg-muted/30 p-8 text-center"
+                className="flex flex-col items-center justify-center gap-3 rounded-md border border-dashed border-input bg-muted/30 p-5 text-center"
               >
                 {extracting ? (
                   <div className="w-full max-w-sm space-y-3">
                     <div className="flex items-center justify-center gap-2">
-                      <Loader2 className="h-5 w-5 animate-spin text-accent" />
+                      <Loader2 className="h-5 w-5 animate-spin text-[var(--jm-action)]" />
                       <p className="text-sm font-medium">
                         {uploadPhase === "uploading"
                           ? `Enviando arquivo… ${Math.round(uploadPct)}%`
@@ -1036,7 +1035,7 @@ function NewCasePage() {
         {uploaded && !extracting && !(intakeStatus && isIntakeActive(intakeStatus)) && (
           <Card className="border-accent/40 bg-accent/5">
             <CardHeader>
-              <CardTitle className="text-lg flex items-center gap-2 text-accent">
+              <CardTitle className="text-lg flex items-center gap-2 text-[var(--jm-action)]">
                 <AlertTriangle className="h-5 w-5" /> Revisar dados extraídos
               </CardTitle>
               <CardDescription>
@@ -1115,7 +1114,7 @@ function NewCasePage() {
                   <button
                     type="button"
                     onClick={() => setTitleAuto(true)}
-                    className="text-xs text-accent hover:underline"
+                    className="text-xs text-[var(--jm-action)] hover:underline"
                   >
                     Regenerar a partir das partes
                   </button>

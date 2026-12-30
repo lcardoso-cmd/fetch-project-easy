@@ -125,7 +125,7 @@ function FirmSettingsPage() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-6 p-4 sm:p-6">
+    <div className="mx-auto w-full max-w-3xl space-y-6">
       <Link
         to="/configuracoes"
         className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
@@ -133,6 +133,7 @@ function FirmSettingsPage() {
         <ArrowLeft className="h-4 w-4" /> Voltar para configurações
       </Link>
 
+      <h1 className="text-page-title">Dados do escritório</h1>
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-lg">
@@ -152,10 +153,9 @@ function FirmSettingsPage() {
             <>
               <div className="space-y-2">
                 <Label>Logo</Label>
-                <div className="flex items-center gap-4 rounded-lg border p-3">
+                <div className="flex flex-wrap items-center gap-4 rounded-md border p-3">
                   <div className="flex h-16 w-32 items-center justify-center overflow-hidden rounded-md border bg-muted/40">
                     {data?.logo_url ? (
-                      // eslint-disable-next-line @next/next/no-img-element
                       <img
                         src={data.logo_url}
                         alt="Logo"

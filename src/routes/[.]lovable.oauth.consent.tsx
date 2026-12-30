@@ -57,8 +57,8 @@ export const Route = createFileRoute("/.lovable/oauth/consent")({
   },
   component: ConsentScreen,
   errorComponent: ({ error }) => (
-    <main className="mx-auto max-w-md p-6">
-      <h1 className="text-xl font-semibold text-foreground">Não foi possível carregar a autorização</h1>
+    <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center p-6">
+      <h1 className="text-page-title text-[var(--ink)]">Não foi possível carregar a autorização</h1>
       <p className="mt-2 text-sm text-muted-foreground">
         {String((error as Error)?.message ?? error)}
       </p>
@@ -101,7 +101,7 @@ function ConsentScreen() {
         <div className="mb-6 flex items-center gap-3">
           <JurisMindMark size={40} context={JURISMIND_CONTEXT.auth} rounded />
           <div>
-            <h1 className="text-xl font-semibold text-foreground">
+            <h1 className="text-page-title text-[var(--ink)]">
               Conectar {clientName} ao JurisMind
             </h1>
             <p className="mt-1 text-sm text-muted-foreground">

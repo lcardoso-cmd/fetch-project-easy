@@ -101,7 +101,7 @@ export function PieceGenerator({
   };
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[380px_1fr]">
+    <div className="grid gap-6 xl:grid-cols-[360px_minmax(0,1fr)]">
       <Card>
         <CardHeader>
           <CardTitle className="font-heading flex items-center gap-2 text-base">

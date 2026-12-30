@@ -1,3 +1,4 @@
+import { FilterBar } from "@/components/work/filter-bar";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
@@ -128,22 +129,21 @@ function LibraryPage() {
     <div className="space-y-6">
       <PageHeader
         title="Biblioteca"
-        subtitle="Todos os documentos do escritório aos quais você tem acesso."
+        subtitle="Encontre arquivos pelo nome, pelo caso ou pela situação da leitura."
       />
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        <div className="space-y-1.5">
-          <Label className="text-sm">Buscar</Label>
-          <div className="relative">
+        <div className="relative">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
-              placeholder="Buscar por nome do arquivo..."
+              aria-label="Buscar por nome do arquivo" placeholder="Buscar documento" type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="pl-9"
             />
           </div>
-        </div>
+
+      <FilterBar active={Number(caseFilter !== "all")+Number(statusFilter !== "all")} clear={()=>{setCaseFilter("all");setStatusFilter("all")}}>
+        <div className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-1.5">
           <Label className="text-sm">Caso</Label>
           <Select value={caseFilter} onValueChange={setCaseFilter}>
@@ -176,6 +176,7 @@ function LibraryPage() {
           </Select>
         </div>
       </div>
+      </FilterBar>
 
       {isLoading ? (
         <p className="text-sm text-muted-foreground">Carregando...</p>
@@ -200,7 +201,7 @@ function LibraryPage() {
               <li key={d.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3 sm:flex-nowrap">
                 <FileText className="mt-1 h-4 w-4 shrink-0 self-start text-muted-foreground" strokeWidth={1.5} />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium" title={d.filename}>
+                  <p className="jm-record-link" title={d.filename}>
                     {d.filename}
                   </p>
                   <div className="mt-0.5 flex min-w-0 flex-wrap items-center gap-2 text-sm text-muted-foreground [&>span]:truncate">
@@ -234,7 +235,7 @@ function LibraryPage() {
                     )}
                   </div>
                 </div>
-                <div className="ml-7 flex w-full shrink-0 items-center gap-1 sm:ml-0 sm:w-auto">
+                <div className="flex w-full flex-wrap items-center gap-1 pl-7 sm:w-auto sm:pl-0">
                   <DocumentMoveButton documentId={d.id} caseId={d.case_id} />
                   <Button
                     variant="ghost"

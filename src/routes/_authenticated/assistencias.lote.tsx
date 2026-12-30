@@ -363,12 +363,12 @@ function BulkUploadPage() {
     <div className="space-y-6">
       <div className="flex items-center gap-3">
         <Button variant="ghost" size="icon" asChild>
-          <Link to="/assistencias">
+          <Link to="/assistencias" aria-label="Voltar para casos">
             <ArrowLeft className="h-4 w-4" />
           </Link>
         </Button>
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Upload em lote</h1>
+          <h1 className="text-page-title text-[var(--ink)] [overflow-wrap:anywhere]">Envio em lote</h1>
           <p className="mt-1 text-muted-foreground">
             Envie vários documentos, revise os dados extraídos e crie os casos.
           </p>
@@ -380,8 +380,17 @@ function BulkUploadPage() {
       {(phase === "select" || phase === "extracting") && (
         <>
           <Card
-            className="border-dashed border-2 p-10 text-center cursor-pointer hover:bg-muted/40"
-            onClick={() => phase === "select" && inputRef.current?.click()}
+            className="cursor-pointer border-dashed p-5 text-center hover:bg-muted/40 focus-visible:outline-2 focus-visible:outline-ring sm:p-8"
+            role="button"
+            tabIndex={phase === "select" ? 0 : -1}
+            aria-label="Selecionar documentos para envio em lote"
+            onKeyDown={(e) => {
+              if (phase === "select" && (e.key === "Enter" || e.key === " ")) {
+                e.preventDefault();
+                inputRef.current?.click();
+              }
+            }}
+            onClick={(e) => { if (phase === "select" && e.target !== inputRef.current) inputRef.current?.click(); }}
             onDragOver={(e) => e.preventDefault()}
             onDrop={(e) => {
               e.preventDefault();
@@ -525,9 +534,9 @@ function Stepper({ phase }: { phase: Phase }) {
         ? 1
         : 2;
   return (
-    <div className="flex items-center gap-2 text-sm">
+    <div className="flex flex-wrap items-center gap-1 text-xs sm:gap-2 sm:text-sm">
       {steps.map((s, i) => (
-        <div key={s.key} className="flex items-center gap-2">
+        <div key={s.key} aria-current={i === activeIdx ? "step" : undefined} className="flex items-center gap-1 sm:gap-2">
           <span
             className={
               i <= activeIdx

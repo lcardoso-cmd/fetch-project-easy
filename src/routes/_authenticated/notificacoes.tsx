@@ -105,10 +105,10 @@ function NotificationsPage() {
   ];
 
   return (
-    <div className="flex h-[calc(100vh-6rem)] flex-col gap-4">
+    <div className="flex min-h-80 flex-col gap-4 md:h-[calc(100dvh-10rem)]">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold">Notificações</h1>
+          <h1 className="text-page-title text-[var(--ink)] [overflow-wrap:anywhere]">Notificações</h1>
           <p className="text-sm text-muted-foreground">
             {data?.unread ?? 0} não lidas
           </p>
@@ -119,13 +119,13 @@ function NotificationsPage() {
         </Button>
       </div>
 
-      <div className="flex flex-wrap gap-2">
+      <div className="jm-tabs-list">
         {filters.map((f) => (
           <Button
             key={f.id}
             size="sm"
-            variant={filter === f.id ? "default" : "outline"}
-            onClick={() => setFilter(f.id)}
+            variant="ghost" aria-pressed={filter === f.id} data-state={filter === f.id ? "active" : "inactive"} className="jm-tab-button"
+            onClick={() => { setSelectedId(null); setFilter(f.id); }}
           >
             {f.label}
             {typeof f.count === "number" && (
@@ -137,8 +137,8 @@ function NotificationsPage() {
         ))}
       </div>
 
-      <div className="grid flex-1 grid-cols-1 gap-4 overflow-hidden md:grid-cols-[360px_1fr]">
-        <div className="overflow-y-auto rounded-2xl border bg-card">
+      <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 md:grid-cols-[minmax(16rem,1fr)_minmax(0,1.4fr)]">
+        <div className={cn("overflow-y-auto rounded-md border bg-card",selectedId && selected && "hidden md:block")}>
           {filtered.length === 0 ? (
             <div className="flex h-full flex-col items-center justify-center gap-2 p-8 text-center text-sm text-muted-foreground">
               <Inbox className="h-8 w-8" />
@@ -183,7 +183,8 @@ function NotificationsPage() {
           )}
         </div>
 
-        <div className="overflow-y-auto rounded-2xl border bg-card p-6">
+        <div className={cn("overflow-y-auto rounded-md border bg-card p-4 sm:p-6",(!selectedId || !selected) && "hidden md:block")}>
+          <Button className="mb-3 md:hidden" size="sm" variant="ghost" onClick={()=>setSelectedId(null)}>← Notificações</Button>
           {!selected ? (
             <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
               Selecione uma notificação

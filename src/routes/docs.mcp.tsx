@@ -176,12 +176,12 @@ function McpDocsPage() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-4xl px-6 py-12">
+      <main className="jm-reading mx-auto max-w-4xl px-4 py-8 sm:px-6 sm:py-12">
         <div className="space-y-3">
           <p className="text-sm font-medium uppercase tracking-widest text-muted-foreground">
             Integrações de agentes
           </p>
-          <h1 className="text-4xl font-semibold tracking-tight md:text-5xl">
+          <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
             Conectar ChatGPT, Claude ou Cursor ao JurisMind
           </h1>
           <p className="max-w-2xl text-lg text-muted-foreground">
@@ -380,7 +380,7 @@ url = "${MCP_URL}"`}
               Depois de conectado, o assistente enxerga as ferramentas abaixo. Todas retornam JSON
               estruturado; você pode pedir ao modelo para chamar diretamente pelo nome.
             </p>
-            <div className="grid gap-4">
+            <div className="grid min-w-0 grid-cols-1 gap-4">
               {TOOLS.map((t) => (
                 <Card key={t.name} className="border-border/60 p-5">
                   <div className="flex items-center justify-between gap-3">
@@ -390,7 +390,7 @@ url = "${MCP_URL}"`}
                     </div>
                   </div>
                   <p className="mt-2 text-sm text-muted-foreground">{t.desc}</p>
-                  <div className="mt-3 grid gap-3 md:grid-cols-2">
+                  <div className="mt-3 grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2">
                     <div>
                       <div className="mb-1 text-xs uppercase tracking-wider text-muted-foreground">
                         Entrada

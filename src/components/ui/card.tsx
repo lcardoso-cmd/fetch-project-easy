@@ -6,7 +6,7 @@ const Card = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElemen
   ({ className, ...props }, ref) => (
     <div
       ref={ref}
-      className={cn("min-w-0 rounded-xl border bg-card text-card-foreground shadow-[0_2px_4px_rgba(0,0,56,0.025)]", className)}
+      className={cn("jm-surface min-w-0 rounded-md border border-border/80 bg-card text-card-foreground", className)}
       {...props}
     />
   ),
@@ -24,7 +24,7 @@ const CardTitle = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivE
   ({ className, ...props }, ref) => (
     <div
       ref={ref}
-      className={cn("font-semibold leading-snug tracking-tight", className)}
+      className={cn("jm-card-title font-semibold leading-snug tracking-tight", className)}
       {...props}
     />
   ),
@@ -47,7 +47,7 @@ CardContent.displayName = "CardContent";
 
 const CardFooter = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
   ({ className, ...props }, ref) => (
-    <div ref={ref} className={cn("flex items-center p-6 pt-0", className)} {...props} />
+    <div ref={ref} className={cn("flex flex-wrap items-center gap-2 px-4 pb-4 sm:px-5 sm:pb-5", className)} {...props} />
   ),
 );
 CardFooter.displayName = "CardFooter";

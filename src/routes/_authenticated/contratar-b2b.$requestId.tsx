@@ -137,7 +137,7 @@ function HireB2bRequestDetail() {
 
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
-          <h1 className="text-2xl font-bold tracking-tight">{request.title}</h1>
+          <h1 className="text-page-title text-[var(--ink)] [overflow-wrap:anywhere]">{request.title}</h1>
           <div className="text-sm text-muted-foreground">
             Aberta em{" "}
             {format(parseISO(request.created_at), "dd 'de' MMMM 'de' yyyy 'às' HH:mm", {

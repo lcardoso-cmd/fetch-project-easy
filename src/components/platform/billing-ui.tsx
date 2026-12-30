@@ -15,7 +15,7 @@ export function BackToPlatform({ label = "Plataforma" }: { label?: string }) {
   return (
     <Link
       to="/plataforma"
-      className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+      className="inline-flex min-h-9 items-center gap-1 text-[13px] font-medium text-muted-foreground hover:text-foreground"
     >
       <ArrowLeft className="h-3.5 w-3.5" /> {label}
     </Link>
@@ -54,7 +54,7 @@ export function StatusPill({
           : PAYMENT_STATUS_LABELS;
   const label = (labels as Record<string, string>)[status] ?? status;
   return (
-    <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${tone(status)}`}>
+    <span className={`inline-flex rounded-[4px] px-2 py-0.5 text-xs font-medium ${tone(status)}`}>
       {label}
     </span>
   );
@@ -72,14 +72,14 @@ export function KpiCard({
   icon?: React.ReactNode;
 }) {
   return (
-    <Card>
+    <Card className="jm-kpi">
       <CardHeader className="pb-2">
         <CardTitle className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
           {icon} {label}
         </CardTitle>
       </CardHeader>
       <CardContent>
-        <p className="text-2xl font-semibold tabular-nums">{value}</p>
+        <p className="text-xl font-semibold tracking-tight tabular-nums xl:text-2xl">{value}</p>
         {hint && <p className="mt-1 text-sm text-muted-foreground">{hint}</p>}
       </CardContent>
     </Card>

@@ -168,10 +168,10 @@ function CommercialPage() {
   const memberList = members.data ?? [];
 
   return (
-    <div className="space-y-6 p-4 sm:p-6">
+    <div className="space-y-5">
       <PageHeader
         title="Comercial"
-        subtitle="Do primeiro contato à conversão em caso, com histórico completo da negociação."
+        subtitle="Acompanhe negociações, propostas e próximos contatos."
         actions={
           <div className="flex flex-wrap gap-2">
             {canWrite && (

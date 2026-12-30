@@ -15,7 +15,7 @@ export function DeckDownloadButton({
 }: {
   className?: string;
   size?: "default" | "lg";
-  variant?: "default" | "outline" | "secondary";
+  variant?: "default" | "outline" | "secondary" | "ghost";
   label?: string;
 }) {
   const [loading, setLoading] = useState(false);

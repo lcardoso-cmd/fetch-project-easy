@@ -107,13 +107,13 @@ function InvitePage() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-background p-4">
-      <Card className="w-full max-w-md">
+    <main className="jm-login flex min-h-dvh items-center justify-center bg-background p-4">
+      <Card className="w-full max-w-lg sm:p-3">
         <CardHeader>
           <h1 className="sr-only">Convite para o escritório no JurisMind AI</h1>
-          <CardTitle>Convite para o escritório</CardTitle>
+          <CardTitle className="text-page-title">Convite para o escritório</CardTitle>
           <CardDescription>
-            Você foi convidado(a) a participar de uma organização no JurisMind.
+            Confira o escritório e o e-mail antes de aceitar o convite.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">

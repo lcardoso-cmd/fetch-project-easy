@@ -30,12 +30,12 @@ export const Route = createFileRoute("/_authenticated/plataforma/clientes/")({
   },
   head: () => ({
     meta: [
-      { title: "Clientes do SaaS — JurisMind" },
+      { title: "Escritórios — JurisMind" },
       {
         name: "description",
         content: "Escritórios assinantes da JurisMind, planos contratados e receita recorrente.",
       },
-      { property: "og:title", content: "Clientes do SaaS — JurisMind" },
+      { property: "og:title", content: "Escritórios — JurisMind" },
       { property: "og:description", content: "Gestão de contratos e clientes JurisMind." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -75,8 +75,8 @@ function PlatformCustomers() {
     <div className="space-y-6">
       <BackToPlatform />
       <PageHeader
-        title="Clientes do SaaS"
-        subtitle="Cada organização é um cliente da JurisMind, com seus próprios usuários, dados e contrato."
+        title="Escritórios"
+        subtitle="Consulte o plano, a assinatura e os integrantes de cada escritório."
       />
 
       <div className="grid gap-3 md:grid-cols-4">
@@ -88,13 +88,13 @@ function PlatformCustomers() {
               setSearch(e.target.value);
               setPage(0);
             }}
-            placeholder="Buscar por nome, razão social, CNPJ ou e-mail…"
+            aria-label="Buscar escritório por nome, razão social, CNPJ ou e-mail" placeholder="Nome, CNPJ ou e-mail"
             className="pl-8"
           />
         </div>
         <select
           className="h-11 rounded-md border border-input bg-card px-3 text-base"
-          value={status}
+          aria-label="Situação do escritório" value={status}
           onChange={(e) => {
             setStatus(e.target.value);
             setPage(0);
@@ -109,7 +109,7 @@ function PlatformCustomers() {
         </select>
         <select
           className="h-11 rounded-md border border-input bg-card px-3 text-base"
-          value={planCode}
+          aria-label="Plano contratado" value={planCode}
           onChange={(e) => {
             setPlanCode(e.target.value);
             setPage(0);
@@ -152,7 +152,7 @@ function PlatformCustomers() {
         </CardHeader>
         <CardContent className="p-0">
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table data-view="records" className="w-full text-sm">
               <thead className="bg-muted/50 text-xs uppercase text-muted-foreground">
                 <tr>
                   <th className="px-4 py-2 text-left">Cliente</th>
@@ -168,25 +168,25 @@ function PlatformCustomers() {
               <tbody>
                 {(data?.rows ?? []).map((r) => (
                   <tr key={r.id} className="border-t hover:bg-muted/40">
-                    <td className="px-4 py-2">
+                    <td data-label="Cliente" className="px-4 py-2">
                       <div className="font-medium">{r.name}</div>
                       <div className="text-xs text-muted-foreground">
                         {r.billing_email ?? r.legal_name ?? "—"}
                       </div>
                     </td>
-                    <td className="px-4 py-2">{r.plan_name ?? "—"}</td>
-                    <td className="px-4 py-2">
+                    <td data-label="Plano" className="px-4 py-2">{r.plan_name ?? "—"}</td>
+                    <td data-label="Situação" className="px-4 py-2">
                       <StatusPill status={r.status} kind="organization" />
                     </td>
-                    <td className="px-4 py-2">
+                    <td data-label="Assinatura" className="px-4 py-2">
                       <StatusPill status={r.subscription_status} kind="subscription" />
                     </td>
-                    <td className="px-4 py-2 text-right">
+                    <td data-label="MRR" className="px-4 py-2 text-right">
                       <Money cents={r.mrr_cents} />
                     </td>
-                    <td className="px-4 py-2 text-right tabular-nums">{r.active_members}</td>
-                    <td className="px-4 py-2 text-muted-foreground">{dateBR(r.created_at)}</td>
-                    <td className="px-4 py-2 text-right">
+                    <td data-label="Integrantes" className="px-4 py-2 text-right tabular-nums">{r.active_members}</td>
+                    <td data-label="Desde" className="px-4 py-2 text-muted-foreground">{dateBR(r.created_at)}</td>
+                    <td data-label="Ações" className="px-4 py-2 text-right">
                       <Link to="/plataforma/clientes/$id" params={{ id: r.id }}>
                         <Button variant="ghost" size="sm">
                           Abrir

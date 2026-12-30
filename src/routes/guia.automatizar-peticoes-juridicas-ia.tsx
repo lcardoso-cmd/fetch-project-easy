@@ -84,7 +84,7 @@ function GuidePage() {
 
       <main>
         {/* Hero */}
-        <section className="bg-brand-navy text-brand-on-navy">
+        <section className="bg-[#102442] text-white dark:bg-[#192434]">
           <div className="mx-auto max-w-3xl px-4 py-16 text-center md:py-24">
             <p className="text-sm font-semibold uppercase tracking-wider text-brand-cyan">
               Guia prático
@@ -101,7 +101,7 @@ function GuidePage() {
               <Button
                 asChild
                 size="lg"
-                className="w-full whitespace-nowrap bg-brand-cyan text-brand-navy hover:bg-brand-cyan/90 lg:w-auto"
+                className="w-full whitespace-nowrap bg-card text-foreground hover:bg-muted lg:w-auto"
               >
                 <Link to="/entrar" search={{ origem: "guia_peticoes" }}>
                   Acessar o JurisMind <ArrowRight className="ml-2 h-4 w-4" />
@@ -174,11 +174,11 @@ function GuidePage() {
                 text: "Modelos e padrões do escritório são respeitados em todas as peças geradas.",
               },
             ].map((card) => (
-              <div key={card.title} className="rounded-2xl border bg-card p-6">
+              <div key={card.title} className="rounded-md border bg-card p-6">
                 <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
                   <card.icon className="h-5 w-5" aria-hidden />
                 </span>
-                <h3 className="mt-4 font-heading text-lg font-bold text-foreground">{card.title}</h3>
+                <h3 className="mt-4 text-section-title text-[var(--ink)]">{card.title}</h3>
                 <p className="mt-2 text-base leading-relaxed text-muted-foreground">{card.text}</p>
               </div>
             ))}
@@ -211,7 +211,7 @@ function GuidePage() {
                   {idx + 1}
                 </span>
                 <div>
-                  <h3 className="font-heading text-lg font-bold text-foreground">{step.title}</h3>
+                  <h3 className="text-section-title text-[var(--ink)]">{step.title}</h3>
                   <p className="mt-1 text-base leading-relaxed text-muted-foreground">{step.text}</p>
                 </div>
               </li>
@@ -221,11 +221,11 @@ function GuidePage() {
           <h2 className="mt-12 font-heading text-2xl font-bold text-foreground md:text-3xl">
             O que a IA não deve fazer sozinha
           </h2>
-          <div className="mt-6 rounded-2xl border border-destructive/20 bg-destructive/5 p-6">
+          <div className="mt-6 rounded-md border border-destructive/20 bg-destructive/5 p-6">
             <div className="flex items-start gap-3">
               <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-destructive" aria-hidden />
               <div>
-                <h3 className="font-heading text-lg font-bold text-foreground">
+                <h3 className="text-section-title text-[var(--ink)]">
                   A revisão final é sempre do advogado
                 </h3>
                 <p className="mt-2 text-base leading-relaxed text-muted-foreground">
@@ -259,7 +259,7 @@ function GuidePage() {
           <h2 className="mt-12 font-heading text-2xl font-bold text-foreground md:text-3xl">
             Diferença entre IA genérica e IA conectada aos autos
           </h2>
-          <div className="mt-6 overflow-hidden rounded-2xl border">
+          <div className="mt-6 overflow-x-auto rounded-md border">
             <table className="w-full text-left text-base">
               <thead className="bg-muted">
                 <tr>
@@ -297,7 +297,7 @@ function GuidePage() {
         {/* CTA final */}
         <section className="border-t bg-card">
           <div className="mx-auto max-w-3xl px-4 py-16 text-center">
-            <h2 className="font-heading text-3xl font-bold tracking-tight text-foreground md:text-4xl">
+            <h2 className="text-page-title text-[var(--ink)]">
               Automatize petições sem perder o controle
             </h2>
             <p className="mx-auto mt-4 max-w-2xl text-lg text-muted-foreground">
@@ -307,7 +307,7 @@ function GuidePage() {
               <Button
                 asChild
                 size="lg"
-                className="w-full whitespace-nowrap bg-brand-cyan text-brand-navy hover:bg-brand-cyan/90 lg:w-auto"
+                className="w-full whitespace-nowrap bg-card text-foreground hover:bg-muted lg:w-auto"
               >
                 <Link to="/entrar" search={{ origem: "guia_peticoes" }}>
                   Entrar no JurisMind <ArrowRight className="ml-2 h-4 w-4" />

@@ -148,7 +148,7 @@ function HireB2bIndex() {
   return (
     <div className="space-y-8">
       <header className="max-w-3xl space-y-3">
-        <h1 className="text-page-title">Consultoria B2B</h1>
+        <h1 className="text-page-title text-[var(--ink)] [overflow-wrap:anywhere]">Consultoria B2B</h1>
         <p className="text-[15px] leading-relaxed text-muted-foreground">
           A B2B Consulting apoia o escritório em questões de engenharia, contabilidade e finanças.
           Os serviços técnicos têm escopo e honorários próprios, separados da assinatura do

@@ -25,7 +25,7 @@ function SemPermissaoPage() {
     from?: string;
   };
   return (
-    <div className="min-h-screen bg-background px-4 py-10">
+    <div className="flex min-h-dvh items-center justify-center bg-background px-4 py-8">
       <AccessDenied requires={requires ?? null} attemptedPath={from} />
     </div>
   );

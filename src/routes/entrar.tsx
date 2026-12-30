@@ -1,3 +1,4 @@
+import { ThemeToggle } from "@/components/theme-toggle";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
@@ -9,7 +10,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable";
 import { useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, Mail, Lock, LogIn, MailCheck, KeyRound } from "lucide-react";
+import { ArrowLeft, Mail, Lock, MailCheck, KeyRound } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -483,29 +484,32 @@ function AuthPage() {
 
 
   const cardClass = cn(
-    "space-y-4 rounded-2xl border bg-card p-6 shadow-sm",
+    "space-y-4 border-y border-border py-6",
   );
 
   return (
-    <div className="relative flex min-h-screen flex-col bg-background">
-      <header className="w-full px-4 pt-4 sm:absolute sm:left-4 sm:top-4 sm:z-10 sm:w-auto sm:p-0">
+    <div className="jm-login relative flex min-h-dvh flex-col bg-background">
+      <header className="flex w-full items-center justify-between border-b bg-card px-3 py-2 sm:px-8 sm:py-3">
         <Button variant="ghost" size="sm" asChild className="gap-2">
           <Link to="/">
             <IconBox icon={ArrowLeft} size="xs" bgColor="bg-muted" iconColor="text-foreground" />
             Voltar à página inicial
           </Link>
         </Button>
+        <ThemeToggle />
       </header>
 
-      <div className="flex flex-1 flex-col items-center justify-center px-4 py-8">
-        <div className="w-full max-w-md space-y-6">
-          <div className="text-center">
-            <JurisMindMark size={48} context={JURISMIND_CONTEXT.auth} rounded className="mb-4" />
-            <h1 className="text-3xl font-bold text-foreground">
-              Entrar no JurisMind
+      <div className="flex flex-1 flex-col items-center justify-center px-5 py-8 sm:pb-20">
+        <div className="w-full max-w-[410px] space-y-6">
+          <div className="text-left">
+            <div className="mb-7 flex items-center gap-2.5 text-[17px] font-semibold tracking-tight text-[var(--ink)]">
+              <JurisMindMark size={32} context={JURISMIND_CONTEXT.header} /> JurisMind AI
+            </div>
+            <h1 className="text-page-title text-[var(--ink)]">
+              Acessar minha conta
             </h1>
             <p className="mt-2 text-sm text-muted-foreground">
-              Acesso exclusivo para pessoas autorizadas
+              Use o e-mail vinculado ao seu escritório.
             </p>
           </div>
 
@@ -563,9 +567,9 @@ function AuthPage() {
 
           <form onSubmit={handleLogin} className={cardClass}>
                 <div className="space-y-2">
-                  <FieldLabel htmlFor="email" icon={Mail}>Email</FieldLabel>
+                  <FieldLabel htmlFor="email" icon={Mail}>E-mail</FieldLabel>
                   <Input
-                    id="email"
+                    id="email" autoComplete="username"
                     type="email"
                     placeholder="seu@email.com"
                     value={email}
@@ -582,13 +586,13 @@ function AuthPage() {
                         setForgotEmail(email);
                         setForgotOpen(true);
                       }}
-                      className="inline-flex min-h-11 items-center px-1 text-sm font-medium text-primary underline-offset-4 hover:underline"
+                      className="inline-flex min-h-11 items-center px-1 text-sm font-medium text-[var(--jm-action)] underline-offset-4 hover:underline"
                     >
                       Esqueci minha senha
                     </button>
                   </div>
                   <Input
-                    id="password"
+                    id="password" autoComplete="current-password"
                     type="password"
                     placeholder="••••••••"
                     value={password}
@@ -596,9 +600,9 @@ function AuthPage() {
                     required
                   />
                 </div>
-                {error && <p className="text-sm text-destructive">{error}</p>}
+                {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
                 <Button type="submit" className="w-full gap-2" disabled={isLoading}>
-                  <IconBox icon={LogIn} size="xs" bgColor="bg-primary-foreground/15" iconColor="text-primary-foreground" />
+
                   {isLoading ? "Entrando..." : "Entrar"}
                 </Button>
                 <Button type="button" variant="outline" className="w-full gap-2" onClick={handleGoogle} disabled={isGoogleLoading || isLoading}>
@@ -607,8 +611,8 @@ function AuthPage() {
                 </Button>
 
           </form>
-          <p className="text-center text-sm text-muted-foreground">
-            Novas contas são criadas somente por convite enviado pelo administrador.
+          <p className="text-left text-[13px] leading-relaxed text-muted-foreground">
+            Primeiro acesso? Abra o link de convite enviado pelo administrador do escritório.
           </p>
         </div>
       </div>
@@ -626,7 +630,7 @@ function AuthPage() {
           </DialogHeader>
           <form onSubmit={handleForgotPassword} className="space-y-4">
             <div className="space-y-2">
-              <FieldLabel htmlFor="forgotEmail" icon={Mail}>Email</FieldLabel>
+              <FieldLabel htmlFor="forgotEmail" icon={Mail}>E-mail</FieldLabel>
               <Input
                 id="forgotEmail"
                 type="email"

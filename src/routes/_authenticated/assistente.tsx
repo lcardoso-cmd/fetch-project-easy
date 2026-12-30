@@ -7,11 +7,11 @@ export const Route = createFileRoute("/_authenticated/assistente")({
 
 function ChatPage() {
   return (
-    <div className="space-y-6">
+    <div className="mx-auto max-w-4xl space-y-4">
       <div>
-        <h1 className="text-3xl font-bold tracking-tight text-foreground">Assistente Jurídico</h1>
+        <h1 className="text-page-title text-[var(--ink)] [overflow-wrap:anywhere]">JurisMind AI</h1>
         <p className="mt-1 text-muted-foreground">
-          Pergunte sobre todos os seus documentos indexados.
+          Consulta aos documentos disponíveis para o seu perfil.
         </p>
       </div>
       <ChatPanel />

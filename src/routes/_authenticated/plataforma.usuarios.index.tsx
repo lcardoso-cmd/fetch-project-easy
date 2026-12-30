@@ -173,7 +173,7 @@ export default function PlatformUsers() {
       toast.success("Permissão concedida");
       invalidate();
     },
-    onError: (e: any) => toast.error(e?.message ?? "Não foi possível conceder a permissão"),
+    onError: (e: Error) => toast.error(e?.message ?? "Não foi possível conceder a permissão"),
   });
 
   const revoke = useMutation({
@@ -182,7 +182,7 @@ export default function PlatformUsers() {
       toast.success("Permissão removida");
       invalidate();
     },
-    onError: (e: any) => toast.error(e?.message ?? "Não foi possível remover a permissão"),
+    onError: (e: Error) => toast.error(e?.message ?? "Não foi possível remover a permissão"),
   });
 
   const drawerRow = drawerUser
@@ -199,7 +199,7 @@ export default function PlatformUsers() {
           <ArrowLeft className="size-4" aria-hidden="true" /> Plataforma
         </Link>
         <div>
-          <h1 className="text-page-title text-foreground">Usuários da plataforma</h1>
+          <h1 className="text-page-title text-[var(--ink)] [overflow-wrap:anywhere]">Usuários da plataforma</h1>
           <p className="mt-2 text-base prose-measure text-muted-foreground">
             Todos os usuários cadastrados no JurisMind. A equipe B2B concede ou revoga
             permissões de plataforma e de administração.
@@ -272,7 +272,7 @@ export default function PlatformUsers() {
           {isError ? (
             <div className="space-y-3 p-6">
               <p className="text-base text-destructive">
-                Não foi possível carregar os usuários: {(error as any)?.message ?? "erro inesperado"}
+                Não foi possível carregar os usuários: {error?.message ?? "erro inesperado"}
               </p>
               <Button variant="outline" onClick={() => refetch()}>
                 Tentar novamente
@@ -288,7 +288,7 @@ export default function PlatformUsers() {
             </p>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-ui">
+              <table data-view="records" className="w-full text-ui">
                 <thead className="bg-secondary text-xs uppercase tracking-wide text-muted-foreground">
                   <tr>
                     <th scope="col" className="px-4 py-3 text-left font-semibold">
@@ -317,7 +317,7 @@ export default function PlatformUsers() {
                     const extra = u.capabilities.length - visible.length;
                     return (
                       <tr key={u.id} className="border-t border-border align-middle">
-                        <td className="px-4 py-4">
+                        <td data-label="Usuário" className="px-4 py-4">
                           <div className="flex items-center gap-3">
                             <span
                               aria-hidden="true"
@@ -335,17 +335,17 @@ export default function PlatformUsers() {
                             </span>
                           </div>
                         </td>
-                        <td className="px-4 py-4">
+                        <td data-label="Escritório" className="px-4 py-4">
                           <span className="block text-foreground">
                             {u.organization_name ?? u.firm_name ?? "—"}
                           </span>
                         </td>
-                        <td className="px-4 py-4">
+                        <td data-label="Função" className="px-4 py-4">
                           {u.organization_role
                             ? (ROLE_LABELS[u.organization_role] ?? u.organization_role)
                             : "Sem organização ativa"}
                         </td>
-                        <td className="px-4 py-4">
+                        <td data-label="Permissões" className="px-4 py-4">
                           <div className="flex flex-wrap items-center gap-1.5">
                             {u.capabilities.length === 0 && (
                               <span className="text-sm text-muted-foreground">Sem permissões</span>
@@ -358,10 +358,10 @@ export default function PlatformUsers() {
                             {extra > 0 && <Badge variant="outline">+{extra}</Badge>}
                           </div>
                         </td>
-                        <td className="px-4 py-4 text-muted-foreground">
+                        <td data-label="Último acesso" className="px-4 py-4 text-muted-foreground">
                           {formatDateTime(u.last_sign_in_at)}
                         </td>
-                        <td className="px-4 py-4 text-right">
+                        <td data-label="Ações" className="px-4 py-4 text-right">
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild>
                               <Button

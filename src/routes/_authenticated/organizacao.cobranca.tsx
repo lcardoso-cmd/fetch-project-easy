@@ -156,9 +156,9 @@ function OrgBillingPage() {
             {isLoading ? "Carregando…" : snapshot?.organization.name}
           </CardDescription>
         </CardHeader>
-        <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 text-sm">
+        <CardContent className="grid grid-cols-2 gap-4 xl:grid-cols-4 text-sm">
           <div>
-            <p className="text-muted-foreground">Estado operacional</p>
+            <p className="text-muted-foreground">Acesso ao escritório</p>
             <Badge variant="outline" className="mt-1">
               {snapshot
                 ? OPERATIONAL_STATE_LABELS[snapshot.operationalState as OperationalState]
@@ -176,7 +176,7 @@ function OrgBillingPage() {
             </div>
           </div>
           <div>
-            <p className="text-muted-foreground">Fim do trial</p>
+            <p className="text-muted-foreground">Fim da avaliação</p>
             <p className="mt-1">{dateBR(snapshot?.trialEndsAt ?? null)}</p>
           </div>
           {sub && (
@@ -216,7 +216,7 @@ function OrgBillingPage() {
             <CardTitle className="text-base">Faturas</CardTitle>
           </CardHeader>
           <CardContent className="overflow-x-auto p-0 sm:p-0">
-            <table className="w-full text-sm">
+            <table data-view="records" className="w-full text-sm">
               <thead className="bg-muted/50 text-xs uppercase text-muted-foreground">
                 <tr>
                   <th className="px-4 py-2 text-left">Número</th>
@@ -229,15 +229,15 @@ function OrgBillingPage() {
               <tbody>
                 {(data?.invoices ?? []).map((i) => (
                   <tr key={i.id} className="border-t">
-                    <td className="px-4 py-2">{i.number ?? i.id.slice(0, 8)}</td>
-                    <td className="px-4 py-2">
+                    <td data-label="Número" className="px-4 py-2">{i.number ?? i.id.slice(0, 8)}</td>
+                    <td data-label="Situação" className="px-4 py-2">
                       <StatusPill status={i.status} kind="invoice" />
                     </td>
-                    <td className="px-4 py-2 text-right">
+                    <td data-label="Total" className="px-4 py-2 text-right">
                       <Money cents={i.total_cents} currency={i.currency} />
                     </td>
-                    <td className="px-4 py-2">{dateBR(i.due_date)}</td>
-                    <td className="px-4 py-2 text-right">
+                    <td data-label="Vencimento" className="px-4 py-2">{dateBR(i.due_date)}</td>
+                    <td data-label="Ações" className="px-4 py-2 text-right">
                       {i.hosted_url && (
                         <a href={i.hosted_url} target="_blank" rel="noopener noreferrer">
                           <Button variant="ghost" size="sm">
@@ -261,7 +261,7 @@ function OrgBillingPage() {
             <CardTitle className="text-base">Pagamentos</CardTitle>
           </CardHeader>
           <CardContent className="overflow-x-auto p-0 sm:p-0">
-            <table className="w-full text-sm">
+            <table data-view="records" className="w-full text-sm">
               <thead className="bg-muted/50 text-xs uppercase text-muted-foreground">
                 <tr>
                   <th className="px-4 py-2 text-left">Data</th>
@@ -273,14 +273,14 @@ function OrgBillingPage() {
               <tbody>
                 {(data?.payments ?? []).map((p) => (
                   <tr key={p.id} className="border-t">
-                    <td className="px-4 py-2">{dateBR(p.paid_at)}</td>
-                    <td className="px-4 py-2 text-right">
+                    <td data-label="Data" className="px-4 py-2">{dateBR(p.paid_at)}</td>
+                    <td data-label="Valor" className="px-4 py-2 text-right">
                       <Money cents={p.amount_cents} />
                     </td>
-                    <td className="px-4 py-2">
+                    <td data-label="Situação" className="px-4 py-2">
                       <StatusPill status={p.status} kind="payment" />
                     </td>
-                    <td className="px-4 py-2">{p.method_summary ?? p.method ?? "—"}</td>
+                    <td data-label="Meio" className="px-4 py-2">{p.method_summary ?? p.method ?? "—"}</td>
                   </tr>
                 ))}
                 {(data?.payments ?? []).length === 0 && (

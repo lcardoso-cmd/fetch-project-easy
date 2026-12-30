@@ -217,7 +217,7 @@ function SettingsLinkCard({
       <CardContent>
         <Link
           to={to}
-          className="flex items-center justify-between rounded-lg border p-3 text-ui hover:bg-accent/50"
+          className="flex min-h-11 items-center justify-between gap-2 border-t py-3 text-sm font-medium text-[var(--jm-action)] hover:underline"
         >
           <span>{label}</span>
           <ChevronRight className="h-4 w-4 text-muted-foreground" />

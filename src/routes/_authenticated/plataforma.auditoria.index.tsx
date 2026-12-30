@@ -1,3 +1,4 @@
+import type { Tables } from "@/integrations/supabase/types";
 import { createFileRoute, redirect, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
@@ -34,7 +35,7 @@ function PlatformAudit() {
         >
           <ArrowLeft className="h-3 w-3" /> Plataforma
         </Link>
-        <h1 className="mt-1 text-3xl font-bold font-heading tracking-tight">
+        <h1 className="text-page-title text-[var(--ink)] [overflow-wrap:anywhere]">
           Log de auditoria
         </h1>
         <p className="mt-1 text-muted-foreground">
@@ -51,7 +52,7 @@ function PlatformAudit() {
         </CardHeader>
         <CardContent className="p-0">
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table data-view="records" className="w-full text-sm">
               <thead className="bg-muted/50 text-xs uppercase text-muted-foreground">
                 <tr>
                   <th className="px-4 py-2 text-left">Quando</th>
@@ -62,24 +63,24 @@ function PlatformAudit() {
                 </tr>
               </thead>
               <tbody>
-                {(data ?? []).map((r: any) => (
+                {(data ?? []).map((r: Tables<"platform_audit_log">) => (
                   <tr key={r.id} className="border-t align-top">
-                    <td className="px-4 py-2 text-xs text-muted-foreground">
+                    <td data-label="Quando" className="px-4 py-2 text-xs text-muted-foreground">
                       {new Date(r.created_at).toLocaleString("pt-BR")}
                     </td>
-                    <td className="px-4 py-2">
+                    <td data-label="Ação" className="px-4 py-2">
                       <code className="rounded bg-muted px-1.5 py-0.5 text-xs">{r.action}</code>
                     </td>
-                    <td className="px-4 py-2 font-mono text-2xs">
+                    <td data-label="Ator" className="px-4 py-2 font-mono text-2xs">
                       {String(r.actor_user_id).slice(0, 8)}…
                     </td>
-                    <td className="px-4 py-2 font-mono text-2xs">
+                    <td data-label="Alvo" className="px-4 py-2 font-mono text-2xs">
                       {r.target_user_id ? `user:${String(r.target_user_id).slice(0, 8)}…` : "—"}
                       {r.target_customer_id
                         ? ` acc:${String(r.target_customer_id).slice(0, 8)}…`
                         : ""}
                     </td>
-                    <td className="px-4 py-2">
+                    <td data-label="Detalhes" className="px-4 py-2">
                       <code className="text-2xs text-muted-foreground">
                         {JSON.stringify(r.metadata)}
                       </code>

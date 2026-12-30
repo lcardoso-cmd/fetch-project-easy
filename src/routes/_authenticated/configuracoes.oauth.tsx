@@ -88,7 +88,7 @@ function OAuthSettingsPage() {
         <Link to="/configuracoes" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
           <ArrowLeft className="h-3.5 w-3.5" /> Voltar a Configurações
         </Link>
-        <h1 className="mt-2 text-3xl font-bold font-heading tracking-tight">Credenciais OAuth</h1>
+        <h1 className="text-page-title text-[var(--ink)] [overflow-wrap:anywhere]">Credenciais OAuth</h1>
         <p className="mt-1 text-muted-foreground">
           Client ID e Client Secret dos provedores OAuth. As credenciais são criptografadas
           (AES-256-GCM) antes de serem armazenadas e ficam acessíveis apenas ao servidor.
@@ -205,7 +205,7 @@ function ProviderCard({
         </div>
 
         <div className="space-y-1">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <Label htmlFor={`${provider}-client-secret`}>Client Secret</Label>
             <div className="flex items-center gap-2 text-xs text-muted-foreground">
               {current?.has_secret ? (
@@ -216,7 +216,7 @@ function ProviderCard({
               <button
                 type="button"
                 onClick={() => setShowSecret((v) => !v)}
-                className="inline-flex items-center gap-1 hover:text-foreground"
+                className="inline-flex min-h-10 shrink-0 items-center gap-1 hover:text-foreground"
               >
                 {showSecret ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
                 {showSecret ? "Ocultar" : "Mostrar"}

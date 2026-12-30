@@ -65,7 +65,7 @@ function PhaseIcon({ phase }: { phase: UploadPhase }) {
     return <AlertCircle className="h-4 w-4 text-amber-600" />;
   if (phase === "cancelled")
     return <X className="h-4 w-4 text-muted-foreground" />;
-  return <Loader2 className="h-4 w-4 animate-spin text-accent" />;
+  return <Loader2 className="h-4 w-4 animate-spin text-[var(--jm-action)]" />;
 }
 
 export function UploadProgressList({

@@ -245,7 +245,7 @@ function HomePage() {
                 <DropdownMenuTrigger asChild>
                   <button
                     type="button"
-                    className="inline-flex min-h-10 items-center gap-2 font-semibold tracking-tight"
+                    className="inline-flex min-h-11 items-center gap-2 font-semibold tracking-tight"
                     aria-label="Alternar visão do painel"
                   >
                     {scope === "org" ? "Escritório" : "Meu dia"}

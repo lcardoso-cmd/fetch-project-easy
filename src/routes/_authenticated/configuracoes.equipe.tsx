@@ -159,16 +159,16 @@ function TeamPage() {
         subtitle={organization?.name}
         actions={
           data && (
-            <div className="flex gap-6 text-sm text-muted-foreground">
+            <div className="flex flex-wrap gap-x-5 gap-y-1 text-[13px] text-muted-foreground">
               <span>
-                <strong className="mr-1 text-xl tabular-nums text-foreground">
+                <strong className="mr-1 text-lg tabular-nums text-foreground">
                   {data.members.length}
                 </strong>{" "}
                 na equipe
               </span>
               {canInvite && (
                 <span>
-                  <strong className="mr-1 text-xl tabular-nums text-foreground">
+                  <strong className="mr-1 text-lg tabular-nums text-foreground">
                     {data.invitations.length}
                   </strong>{" "}
                   convites pendentes
@@ -182,7 +182,7 @@ function TeamPage() {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-lg">
-              <Mail className="h-5 w-5" /> Adicionar advogado ou integrante
+              <Mail className="h-5 w-5" /> Convidar para o escritório
             </CardTitle>
             <CardDescription>
               Compartilhe o link com o convidado. Ele terá 14 dias para entrar com o e-mail
@@ -191,7 +191,7 @@ function TeamPage() {
           </CardHeader>
           <CardContent className="space-y-3">
             <form
-              className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(12rem,1fr)_auto] lg:items-end"
+              className="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(12rem,1fr)_auto] xl:items-end"
               onSubmit={(event) => {
                 event.preventDefault();
                 const normalized = email.trim().toLowerCase();

@@ -90,7 +90,7 @@ function CommercialSettingsPage() {
       <BackToPlatform />
       <PageHeader
         title="Configuração comercial"
-        subtitle="Regras aplicadas a todos os clientes: trial, tolerância de inadimplência, moeda e avisos."
+        subtitle="Avaliação, vencimentos, moeda e avisos dos escritórios."
       />
 
       {settingsQuery.error && (
@@ -115,7 +115,7 @@ function CommercialSettingsPage() {
             <>
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <div className="space-y-1.5">
-                  <Label htmlFor="trial_days">Dias de trial</Label>
+                  <Label htmlFor="trial_days">Dias de avaliação</Label>
                   <Input
                     id="trial_days"
                     type="number"
@@ -242,16 +242,16 @@ function CommercialSettingsPage() {
         </CardContent>
       </Card>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid min-w-0 gap-4 2xl:grid-cols-2">
         <Card>
           <CardHeader className="pb-3">
             <CardTitle className="text-base">Eventos de cobrança recebidos</CardTitle>
             <CardDescription>
-              Notificações do provedor de pagamento processadas de forma idempotente.
+              Histórico de notificações recebidas do provedor de pagamentos.
             </CardDescription>
           </CardHeader>
-          <CardContent className="p-0">
-            <table className="w-full text-sm">
+          <CardContent className="overflow-x-auto p-0">
+            <table data-view="records" className="w-full text-sm">
               <thead className="bg-muted/50 text-xs uppercase text-muted-foreground">
                 <tr>
                   <th className="px-4 py-2 text-left">Evento</th>
@@ -263,10 +263,10 @@ function CommercialSettingsPage() {
               <tbody>
                 {(eventsQuery.data ?? []).map((e) => (
                   <tr key={e.id} className="border-t">
-                    <td className="px-4 py-2">{e.event_type}</td>
-                    <td className="px-4 py-2">{e.environment}</td>
-                    <td className="px-4 py-2">{e.status}</td>
-                    <td className="px-4 py-2 text-muted-foreground">{dateBR(e.received_at)}</td>
+                    <td data-label="Evento" className="px-4 py-2">{e.event_type}</td>
+                    <td data-label="Ambiente" className="px-4 py-2">{e.environment}</td>
+                    <td data-label="Situação" className="px-4 py-2">{e.status}</td>
+                    <td data-label="Recebido" className="px-4 py-2 text-muted-foreground">{dateBR(e.received_at)}</td>
                   </tr>
                 ))}
                 {(eventsQuery.data ?? []).length === 0 && (
@@ -285,8 +285,8 @@ function CommercialSettingsPage() {
               configurado.
             </CardDescription>
           </CardHeader>
-          <CardContent className="p-0">
-            <table className="w-full text-sm">
+          <CardContent className="overflow-x-auto p-0">
+            <table data-view="records" className="w-full text-sm">
               <thead className="bg-muted/50 text-xs uppercase text-muted-foreground">
                 <tr>
                   <th className="px-4 py-2 text-left">Tipo</th>
@@ -298,10 +298,10 @@ function CommercialSettingsPage() {
               <tbody>
                 {(emailsQuery.data ?? []).map((e) => (
                   <tr key={e.id} className="border-t">
-                    <td className="px-4 py-2">{e.kind}</td>
-                    <td className="px-4 py-2">{e.recipient}</td>
-                    <td className="px-4 py-2">{e.status}</td>
-                    <td className="px-4 py-2 text-muted-foreground">{dateBR(e.created_at)}</td>
+                    <td data-label="Tipo" className="px-4 py-2">{e.kind}</td>
+                    <td data-label="Destinatário" className="px-4 py-2">{e.recipient}</td>
+                    <td data-label="Situação" className="px-4 py-2">{e.status}</td>
+                    <td data-label="Data" className="px-4 py-2 text-muted-foreground">{dateBR(e.created_at)}</td>
                   </tr>
                 ))}
                 {(emailsQuery.data ?? []).length === 0 && (

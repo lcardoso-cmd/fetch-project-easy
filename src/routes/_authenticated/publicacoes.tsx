@@ -53,17 +53,17 @@ function MonitoringPage() {
     <div className="space-y-6">
       <div className="flex items-start justify-between gap-4 flex-wrap">
         <div>
-          <h1 className="text-3xl font-bold font-heading tracking-tight">Publicações</h1>
+          <h1 className="text-page-title text-[var(--ink)] [overflow-wrap:anywhere]">Publicações</h1>
           <p className="mt-1 text-muted-foreground">
-            Monitoramento diário do DJEN com fallback via Firecrawl. Vincula ao caso pelo CNJ e cria tarefa com prazo.
+            Consulte publicações do DJEN, confira vínculos com os casos e acompanhe prazos.
           </p>
         </div>
       </div>
       <Tabs value={tab} onValueChange={(v) => setTab(v as typeof tab)}>
         <TabsList>
-          <TabsTrigger value="feed">Feed</TabsTrigger>
+          <TabsTrigger value="feed">Publicações</TabsTrigger>
           <TabsTrigger value="termos">Termos monitorados</TabsTrigger>
-          <TabsTrigger value="log">Log de captura</TabsTrigger>
+          <TabsTrigger value="log">Histórico</TabsTrigger>
         </TabsList>
         <TabsContent value="feed" className="mt-4">
           <FeedTab onNeedTerms={() => setTab("termos")} />
@@ -131,18 +131,18 @@ function FeedTab({ onNeedTerms }: { onNeedTerms: () => void }) {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-end gap-3">
-        <div className="flex-1 min-w-[200px]">
-          <Label className="text-xs">Buscar no conteúdo</Label>
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-3 md:grid-cols-[minmax(0,1fr)_160px_auto]">
+        <div className="col-span-full min-w-0 md:col-span-1">
+          <Label htmlFor="publication-search" className="text-xs">Buscar no conteúdo</Label>
           <div className="relative">
             <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input value={search} onChange={(e) => setSearch(e.target.value)} className="pl-8" placeholder="palavra-chave..." />
+            <Input id="publication-search" type="search" value={search} onChange={(e) => setSearch(e.target.value)} className="pl-8" placeholder="Palavra-chave" />
           </div>
         </div>
         <div>
           <Label className="text-xs">Status</Label>
           <Select value={status} onValueChange={(v) => setStatus(v as typeof status)}>
-            <SelectTrigger className="w-[160px]"><SelectValue /></SelectTrigger>
+            <SelectTrigger aria-label="Status" className="w-full"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">Todas</SelectItem>
               <SelectItem value="new">Novas</SelectItem>

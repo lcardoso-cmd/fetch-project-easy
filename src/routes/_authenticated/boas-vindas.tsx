@@ -60,7 +60,7 @@ function OnboardingPage() {
   return (
     <div className="mx-auto max-w-lg space-y-6 py-8 sm:py-16">
       <header className="space-y-2">
-        <h1 className="text-page-title">Seu primeiro acesso</h1>
+        <h1 className="text-page-title text-[var(--ink)] [overflow-wrap:anywhere]">Seu primeiro acesso</h1>
         <p className="text-sm text-muted-foreground">
           Confira os dados que identificam você na equipe.
         </p>

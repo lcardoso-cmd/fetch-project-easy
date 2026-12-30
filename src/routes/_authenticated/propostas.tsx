@@ -759,18 +759,18 @@ function ProposalPage() {
       )}
       {/* Header */}
 
-      <header className="flex items-start justify-between gap-4">
+      <header className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
         <div className="min-w-0">
-          <h1 className="font-heading text-xl font-medium tracking-tight">Proposta Comercial</h1>
+          <h1 className="text-page-title text-[var(--ink)] [overflow-wrap:anywhere]">Proposta Comercial</h1>
           <p className="mt-1 text-[13px] text-muted-foreground">
             Um fluxo em quatro etapas para gerar sua proposta.
           </p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center justify-between gap-3">
           <StatusPill />
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" className="h-8 w-8">
+              <Button variant="ghost" size="icon" aria-label="Opções da proposta" className="size-11">
                 <MoreHorizontal className="h-4 w-4" />
               </Button>
             </DropdownMenuTrigger>
@@ -1004,7 +1004,7 @@ function ProposalPage() {
                         <p className="text-sm font-medium">Configurações do PDF</p>
                         <p className="text-xs text-muted-foreground">Ajuste tamanho, orientação e margens.</p>
                       </div>
-                      <div className="grid grid-cols-2 gap-3">
+                      <div className="grid gap-3 sm:grid-cols-2">
                         <div className="space-y-1">
                           <Label className="text-xs">Tamanho</Label>
                           <Select value={pdfFormat} onValueChange={(v) => setPdfFormat(v as "A4" | "Letter")}>
@@ -1037,7 +1037,7 @@ function ProposalPage() {
                             Redefinir
                           </button>
                         </div>
-                        <div className="grid grid-cols-2 gap-2">
+                        <div className="grid gap-2 sm:grid-cols-2">
                           {(["top", "right", "bottom", "left"] as const).map((side) => (
                             <div key={side} className="space-y-1">
                               <Label className="text-2xs capitalize text-muted-foreground">

@@ -74,7 +74,7 @@ function CapabilitiesOverviewPage() {
           </Link>
         </Button>
         <div>
-          <h1 className="text-3xl font-bold font-heading tracking-tight">Capacidades por visão</h1>
+          <h1 className="text-page-title text-[var(--ink)] [overflow-wrap:anywhere]">Capacidades por visão</h1>
           <p className="mt-1 text-muted-foreground">
             Resumo do que cada visão do produto tem hoje e presets para aplicar em massa.
           </p>
@@ -130,7 +130,7 @@ function CapabilitiesOverviewPage() {
                         </Badge>
                       ))}
                     </div>
-                    <div className="grid grid-cols-2 gap-2 text-sm">
+                    <div className="grid gap-2 text-sm sm:grid-cols-2">
                       <div className="rounded-md border p-2 text-center">
                         <div className="text-lg font-semibold">{p.matchingUsers}</div>
                         <div className="text-2xs text-muted-foreground">com todas as caps</div>

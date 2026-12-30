@@ -39,13 +39,13 @@ export function AccessDenied({ requires, attemptedPath }: Props) {
 
   return (
     <div className="mx-auto max-w-xl py-10">
-      <div className="rounded-2xl border bg-card p-8 shadow-sm">
+      <div className="rounded-md border bg-card p-5 sm:p-8">
         <div className="flex items-start gap-4">
           <div className="rounded-xl bg-destructive/10 p-3 text-destructive">
             <ShieldAlert className="h-6 w-6" aria-hidden="true" />
           </div>
-          <div className="flex-1 space-y-2">
-            <h1 className="text-xl font-semibold tracking-tight">
+          <div className="min-w-0 flex-1 space-y-2 [overflow-wrap:anywhere]">
+            <h1 className="text-page-title">
               Sem permissão para acessar esta área
             </h1>
             <p className="text-sm text-muted-foreground">

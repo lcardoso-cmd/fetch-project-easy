@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ORG_STATUS_LABELS, type OrgStatus } from "@/lib/billing-shared";
 import { Badge } from "@/components/ui/badge";
 import {
   createOrganization,
@@ -85,10 +86,10 @@ function OrganizationPage() {
   const rows = orgs.data ?? [];
 
   return (
-    <div className="space-y-6 p-4 sm:p-6">
+    <div className="space-y-6">
       <PageHeader
         title="Minha organização"
-        subtitle="A organização é o espaço de trabalho do escritório: casos, documentos, comercial e equipe pertencem a ela."
+        subtitle="Escritórios vinculados à sua conta e período de avaliação."
       />
 
       {orgs.isLoading && <p className="text-sm text-muted-foreground">Carregando…</p>}
@@ -109,7 +110,7 @@ function OrganizationPage() {
               </CardHeader>
               <CardContent className="space-y-1 text-sm text-muted-foreground">
                 <p>Seu papel: {o.role_label}</p>
-                <p>Situação: {o.status === "trial" ? "Em avaliação" : o.status}</p>
+                <p>Situação: {ORG_STATUS_LABELS[o.status as OrgStatus] ?? o.status}</p>
                 {o.status === "trial" && <p>Avaliação até {formatDate(o.trial_ends_at)}</p>}
               </CardContent>
             </Card>

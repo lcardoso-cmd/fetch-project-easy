@@ -111,7 +111,7 @@ function InvoicesPage() {
         </CardHeader>
         <CardContent className="p-0">
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table data-view="records" className="w-full text-sm">
               <thead className="bg-muted/50 text-xs uppercase text-muted-foreground">
                 <tr>
                   <th className="px-4 py-2 text-left">Número</th>
@@ -127,8 +127,8 @@ function InvoicesPage() {
               <tbody>
                 {(data ?? []).map((i) => (
                   <tr key={i.id} className="border-t hover:bg-muted/40">
-                    <td className="px-4 py-2">{i.number ?? i.id.slice(0, 8)}</td>
-                    <td className="px-4 py-2">
+                    <td data-label="Número" className="px-4 py-2">{i.number ?? i.id.slice(0, 8)}</td>
+                    <td data-label="Cliente" className="px-4 py-2">
                       <Link
                         to="/plataforma/clientes/$id"
                         params={{ id: i.organization_id }}
@@ -137,18 +137,18 @@ function InvoicesPage() {
                         {i.organization_name}
                       </Link>
                     </td>
-                    <td className="px-4 py-2">
+                    <td data-label="Situação" className="px-4 py-2">
                       <StatusPill status={i.status} kind="invoice" />
                     </td>
-                    <td className="px-4 py-2 text-right">
+                    <td data-label="Total" className="px-4 py-2 text-right">
                       <Money cents={i.total_cents} currency={i.currency} />
                     </td>
-                    <td className="px-4 py-2">{dateBR(i.issued_at)}</td>
-                    <td className="px-4 py-2">{dateBR(i.due_date)}</td>
-                    <td className="px-4 py-2">
+                    <td data-label="Emissão" className="px-4 py-2">{dateBR(i.issued_at)}</td>
+                    <td data-label="Vencimento" className="px-4 py-2">{dateBR(i.due_date)}</td>
+                    <td data-label="Origem" className="px-4 py-2">
                       <ProviderBadge provider={i.origin} />
                     </td>
-                    <td className="px-4 py-2 text-right">
+                    <td data-label="Ações" className="px-4 py-2 text-right">
                       <div className="flex justify-end gap-1">
                         {i.hosted_url && (
                           <a href={i.hosted_url} target="_blank" rel="noopener noreferrer">

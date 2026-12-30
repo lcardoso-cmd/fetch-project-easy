@@ -127,7 +127,7 @@ function CaseChatFullPage() {
         </p>
         <Button variant="outline" size="sm" asChild>
           <Link to="/assistencias/$caseId" params={{ caseId }}>
-            <ArrowLeft className="mr-1 h-4 w-4" /> Voltar ao caso
+            <ArrowLeft className="mr-1 h-4 w-4" /> Caso
           </Link>
         </Button>
       </div>
@@ -139,11 +139,11 @@ function CaseChatFullPage() {
   }
 
   return (
-    <div className="flex h-[calc(100svh-4.5rem)] min-h-0 flex-col">
+    <div className="flex h-[calc(100dvh-10rem-env(safe-area-inset-bottom,0px))] lg:h-[calc(100dvh-8rem)] min-h-0 flex-col">
       <div className="flex shrink-0 items-center gap-3 border-b bg-background/95 px-4 py-2 backdrop-blur">
         <Button variant="ghost" size="sm" asChild>
           <Link to="/assistencias/$caseId" params={{ caseId }}>
-            <ArrowLeft className="mr-1 h-4 w-4" /> Voltar ao caso
+            <ArrowLeft className="mr-1 h-4 w-4" /> Caso
           </Link>
         </Button>
         <div className="flex min-w-0 flex-1 items-center gap-2">

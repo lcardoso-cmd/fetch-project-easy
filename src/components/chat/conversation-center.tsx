@@ -129,8 +129,8 @@ export function ConversationCenter({ compact = false }: { compact?: boolean }) {
   return (
     <div
       className={cn(
-        "grid min-h-0 gap-0 overflow-hidden rounded-2xl border bg-card",
-        compact ? "h-full grid-cols-1" : "h-full grid-cols-1 lg:grid-cols-[320px,1fr]",
+        "grid min-h-0 gap-0 overflow-hidden rounded-md border bg-card",
+        compact ? "h-full grid-cols-1" : "h-full grid-cols-1 lg:grid-cols-[minmax(17rem,20rem)_minmax(0,1fr)]",
       )}
     >
       {/* Lista */}
@@ -153,7 +153,7 @@ export function ConversationCenter({ compact = false }: { compact?: boolean }) {
               className={cn(
                 "flex flex-1 items-center justify-center gap-1.5 px-2 py-2.5 text-sm font-medium",
                 tab === t.key
-                  ? "border-b-2 border-primary text-foreground"
+                  ? "border-b-2 border-[var(--jm-action)] text-[var(--jm-action)]"
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
@@ -212,7 +212,7 @@ export function ConversationCenter({ compact = false }: { compact?: boolean }) {
                           if (conv) setTab(conv.kind);
                           setActiveId(r.conversation_id);
                           setTerm("");
-                          setShowList(compact ? false : true);
+                          setShowList(false);
                         }}
                         className="w-full border-b px-4 py-3 text-left hover:bg-muted/40"
                       >
@@ -247,7 +247,7 @@ export function ConversationCenter({ compact = false }: { compact?: boolean }) {
                     type="button"
                     onClick={() => {
                       setActiveId(c.id);
-                      if (compact) setShowList(false);
+                      setShowList(false);
                     }}
                     className={cn(
                       "flex w-full items-start gap-3 border-b px-4 py-3 text-left hover:bg-muted/40",
@@ -307,14 +307,14 @@ export function ConversationCenter({ compact = false }: { compact?: boolean }) {
         className={cn(
           "flex min-h-0 flex-col p-2 sm:p-3",
           compact && showList && "hidden",
-          !compact && !showList && "flex",
+          !compact && showList && "hidden lg:flex",
         )}
       >
-        {compact && active && (
+        {!showList && (
           <Button
             variant="ghost"
             size="sm"
-            className="mb-2 self-start"
+            className={cn("mb-2 self-start", !compact && "lg:hidden")}
             onClick={() => setShowList(true)}
           >
             ← Conversas
@@ -359,7 +359,7 @@ export function ConversationCenter({ compact = false }: { compact?: boolean }) {
           setTab("dm");
           setActiveId(id);
           setNewDmOpen(false);
-          if (compact) setShowList(false);
+          setShowList(false);
           qc.invalidateQueries({ queryKey: ["my-conversations"] });
         }}
         getDM={(otherId) => getDMFn({ data: { other_user_id: otherId } })}

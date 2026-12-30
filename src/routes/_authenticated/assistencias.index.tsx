@@ -1,3 +1,5 @@
+import { useAccess } from "@/hooks/use-access";
+import { Input } from "@/components/ui/input";
 import { useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -17,7 +19,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
-import { Plus, Trash2, Upload, Scale, Loader2 } from "lucide-react";
+import { Plus, Search, Trash2, Upload, Scale, Loader2 } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/assistencias/")({
   component: CasesPage,
@@ -28,12 +30,32 @@ function CasesPage() {
   const navigate = useNavigate();
   const getCasesFn = useServerFn(getCases);
   const deleteCaseFn = useServerFn(deleteCase);
-  const { data: cases = [], isLoading } = useQuery({
+  const {
+    data: cases = [],
+    isLoading,
+    isError,
+    refetch,
+  } = useQuery({
     queryKey: ["cases"],
     queryFn: () => getCasesFn(),
   });
 
-  const filtered = cases;
+  const { hasOrgPermission } = useAccess();
+  const [term, setTerm] = useState("");
+  const [status, setStatus] = useState("all");
+  const normalize = (v: string) =>
+    v
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .trim();
+  const query = normalize(term);
+  const filtered = cases.filter(
+    (item) =>
+      (status === "all" || item.status === status) &&
+      normalize([item.title, item.case_number, item.client_name].join(" ")).includes(query),
+  );
+  const canCreate = hasOrgPermission("cases.create");
 
   const [pendingDelete, setPendingDelete] = useState<{ id: string; title: string } | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -57,31 +79,82 @@ function CasesPage() {
     <div className="space-y-6">
       <PageHeader
         title="Casos"
-        subtitle="Gerencie os casos, processos, documentos, prazos e responsáveis do escritório"
+        subtitle={
+          isLoading || isError
+            ? undefined
+            : `${filtered.length} de ${cases.length} ${cases.length === 1 ? "caso" : "casos"}`
+        }
         actions={
-          <>
-            <Button variant="outline" size="sm" onClick={() => navigate({ to: "/assistencias/lote" })}>
-              <Upload className="mr-2 h-4 w-4" />
-              Upload em lote
-            </Button>
-            <Button size="sm" onClick={() => navigate({ to: "/assistencias/nova" })}>
-              <Plus className="mr-2 h-4 w-4" />
-              Novo
-            </Button>
-          </>
+          canCreate && (
+            <>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => navigate({ to: "/assistencias/lote" })}
+              >
+                <Upload className="mr-2 h-4 w-4" />
+                Em lote
+              </Button>
+              <Button size="sm" onClick={() => navigate({ to: "/assistencias/nova" })}>
+                <Plus className="mr-2 h-4 w-4" />
+                Novo caso
+              </Button>
+            </>
+          )
         }
       />
 
-      {isLoading ? (
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 sm:grid-cols-[minmax(0,1fr)_12rem]">
+        <div className="relative">
+          <Search aria-hidden className="absolute left-3 top-3.5 size-4 text-muted-foreground" />
+          <Input
+            type="search"
+            className="pl-9"
+            aria-label="Buscar por caso, cliente ou número"
+            placeholder="Caso, cliente ou número"
+            value={term}
+            onChange={(e) => setTerm(e.target.value)}
+          />
+        </div>
+        <select
+          className="h-11 rounded-[5px] border border-input bg-card px-2"
+          aria-label="Situação do caso"
+          value={status}
+          onChange={(e) => setStatus(e.target.value)}
+        >
+          <option value="all">Todos</option>
+          <option value="active">Ativos</option>
+          <option value="closed">Encerrados</option>
+          <option value="archived">Arquivados</option>
+        </select>
+      </div>
+      {isError ? (
+        <div role="alert">
+          Não foi possível carregar os casos.{" "}
+          <Button variant="link" onClick={() => void refetch()}>
+            Tentar novamente
+          </Button>
+        </div>
+      ) : isLoading ? (
         <p className="text-sm text-muted-foreground">Carregando...</p>
       ) : filtered.length === 0 ? (
         <EmptyState
           icon={Scale}
-          title="Nenhum caso cadastrado ainda"
+          title={cases.length ? "Nenhum caso corresponde aos filtros" : "Nenhum caso cadastrado"}
           action={
-            cases.length === 0 ? (
+            cases.length ? (
+              <Button
+                variant="link"
+                onClick={() => {
+                  setTerm("");
+                  setStatus("all");
+                }}
+              >
+                Limpar filtros
+              </Button>
+            ) : canCreate ? (
               <Button size="sm" onClick={() => navigate({ to: "/assistencias/nova" })}>
-                Criar primeiro
+                Criar primeiro caso
               </Button>
             ) : null
           }
@@ -96,27 +169,39 @@ function CasesPage() {
                   <Link
                     to="/assistencias/$caseId"
                     params={{ caseId: caseItem.id }}
-                    className="block text-sm font-medium truncate hover:underline"
+                    className="jm-record-link block hover:underline"
                   >
                     {caseItem.title}
                   </Link>
-                  <div className="mt-0.5 flex items-center gap-2 text-xs text-muted-foreground">
+                  <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-muted-foreground">
+                    {caseItem.case_number && (
+                      <span className="break-all tabular-nums">{caseItem.case_number}</span>
+                    )}
+                    {caseItem.status !== "active" && (
+                      <span>
+                        {caseItem.status === "archived"
+                          ? "Arquivado"
+                          : caseItem.status === "closed"
+                            ? "Encerrado"
+                            : caseItem.status}
+                      </span>
+                    )}
                     {caseItem.client_name && (
                       <span className="truncate">Cliente: {caseItem.client_name}</span>
                     )}
                   </div>
                 </div>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-8 w-8 text-muted-foreground opacity-0 group-hover:opacity-100 hover:text-destructive"
-                  onClick={() =>
-                    setPendingDelete({ id: caseItem.id, title: caseItem.title })
-                  }
-                  aria-label={`Excluir caso ${caseItem.title}`}
-                >
-                  <Trash2 className="h-4 w-4" />
-                </Button>
+                {hasOrgPermission("cases.delete") && (
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="size-11 text-muted-foreground hover:text-destructive"
+                    onClick={() => setPendingDelete({ id: caseItem.id, title: caseItem.title })}
+                    aria-label={`Excluir caso ${caseItem.title}`}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                )}
               </li>
             );
           })}
@@ -133,10 +218,9 @@ function CasesPage() {
           <AlertDialogHeader>
             <AlertDialogTitle>Excluir este caso?</AlertDialogTitle>
             <AlertDialogDescription>
-              O caso{" "}
-              <span className="font-medium text-foreground">{pendingDelete?.title}</span>{" "}
-              será removido junto com seus documentos, prazos e conversas. Essa ação
-              não pode ser desfeita.
+              O caso <span className="font-medium text-foreground">{pendingDelete?.title}</span>{" "}
+              será removido junto com seus documentos, prazos e conversas. Essa ação não pode ser
+              desfeita.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

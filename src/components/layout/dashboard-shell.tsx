@@ -947,7 +947,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
           </header>
 
           <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain lg:pr-14">
-            <div className="mx-auto w-full max-w-[1480px] px-4 py-5 sm:px-6 lg:px-7 lg:py-8 xl:px-10">
+            <div className="jm-workspace mx-auto w-full max-w-[1480px] px-4 py-5 sm:px-6 lg:px-7 lg:py-8 xl:px-10" data-area={scope}>
               {children}
             </div>
           </main>

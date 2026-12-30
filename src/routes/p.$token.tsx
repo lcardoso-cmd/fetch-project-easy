@@ -44,7 +44,8 @@ function SharedProposalPage() {
     setLoadError(null);
     fetch(`/api/public/proposal-share/${encodeURIComponent(token)}`)
       .then(async (r) => {
-        if (!r.ok) throw new Error(await r.text());
+        if (!r.ok) throw new Error(r.status === 404 ? "Proposta não encontrada. Confira o link recebido." : "Não foi possível abrir esta proposta. Verifique o link ou tente novamente.");
+        if (!r.headers.get("content-type")?.includes("application/json")) throw new Error("Proposta indisponível no momento. Tente novamente.");
         return (await r.json()) as ShareMeta;
       })
       .then((m) => {
@@ -119,7 +120,7 @@ function SharedProposalPage() {
   }
 
   return (
-    <main className="min-h-screen bg-muted/40 flex items-center justify-center p-4">
+    <main className="min-h-dvh bg-background flex items-center justify-center px-4 py-8">
       <Card className="w-full max-w-md">
         <CardHeader>
           <h1 className="sr-only">Proposta comercial compartilhada</h1>
@@ -350,7 +351,7 @@ function ProposalResponseBlock({ token, password }: { token: string; password: s
         </div>
       )}
       {mode === null ? (
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid gap-2 sm:grid-cols-2">
           <Button size="sm" onClick={() => setMode("accepted")}>
             Aceitar proposta
           </Button>

@@ -1,3 +1,4 @@
+import { FilterBar } from "@/components/work/filter-bar";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -306,12 +307,12 @@ function MyWorkPage() {
     <div className="space-y-6">
       <PageHeader
         title="Meu trabalho"
-        subtitle="Tarefas, prazos e compromissos reunidos em um só lugar."
+        subtitle="Tarefas, prazos e agenda."
         actions={
           <>
             <AddEventDialog cases={kanbanCases}>
               <Button variant="outline" size="sm">
-                <CalendarPlus className="mr-2 h-4 w-4" /> Novo compromisso
+                <CalendarPlus className="mr-2 h-4 w-4" /> Novo evento
               </Button>
             </AddEventDialog>
             <AddTaskDialog
@@ -344,6 +345,7 @@ function MyWorkPage() {
         }
       />
 
+      <FilterBar active={[caseFilter !== "all", assigneeFilter !== "all", statusFilter !== "all", period !== "30"].filter(Boolean).length} clear={()=>{setCaseFilter("all");setAssigneeFilter("all");setStatusFilter("all");setPeriod("30")}}>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <div className="space-y-1.5">
           <Label className="text-sm">Caso</Label>
@@ -412,6 +414,7 @@ function MyWorkPage() {
           </Select>
         </div>
       </div>
+      </FilterBar>
 
       <Tabs defaultValue={tab ?? "hoje"} className="space-y-4">
         <TabsList className="flex-wrap">

@@ -25,14 +25,13 @@ export const Route = createFileRoute("/_authenticated/conversas")({
 
 function ConversasPage() {
   return (
-    <div className="flex h-[calc(100vh-8rem)] flex-col gap-4">
+    <div className="flex h-[calc(100dvh-10rem-env(safe-area-inset-bottom,0px))] min-h-80 flex-col gap-4 lg:h-[calc(100dvh-8rem)]">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+        <h1 className="text-page-title text-[var(--ink)] [overflow-wrap:anywhere]">
           Conversas
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Canal geral do escritório, conversas por caso e mensagens diretas — com menções, anexos e
-          tarefas ligadas ao Kanban.
+          Mensagens da equipe, dos casos e do escritório.
         </p>
       </div>
       <div className="min-h-0 flex-1">

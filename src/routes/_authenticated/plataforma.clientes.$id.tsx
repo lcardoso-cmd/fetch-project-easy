@@ -274,7 +274,7 @@ function CustomerDetail() {
       <BackToPlatform label="Clientes" />
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold">{org.name}</h1>
+          <h1 className="text-page-title text-[var(--ink)] [overflow-wrap:anywhere]">{org.name}</h1>
           <p className="text-sm text-muted-foreground">
             {org.legal_name ?? "Sem razão social"} · {org.tax_id ?? "sem CNPJ"}
           </p>
@@ -545,7 +545,7 @@ function CustomerDetail() {
             </CardHeader>
             <CardContent className="p-0">
               <div className="overflow-x-auto">
-                <table className="w-full text-sm">
+                <table data-view="records" className="w-full text-sm">
                   <thead className="bg-muted/50 text-xs uppercase text-muted-foreground">
                     <tr>
                       <th className="px-4 py-2 text-left">Número</th>
@@ -559,16 +559,16 @@ function CustomerDetail() {
                   <tbody>
                     {data.invoices.map((i) => (
                       <tr key={i.id} className="border-t">
-                        <td className="px-4 py-2">{i.number ?? i.id.slice(0, 8)}</td>
-                        <td className="px-4 py-2">
+                        <td data-label="Número" className="px-4 py-2">{i.number ?? i.id.slice(0, 8)}</td>
+                        <td data-label="Situação" className="px-4 py-2">
                           <StatusPill status={i.status} kind="invoice" />
                         </td>
-                        <td className="px-4 py-2 text-right">
+                        <td data-label="Total" className="px-4 py-2 text-right">
                           <Money cents={i.total_cents} currency={i.currency} />
                         </td>
-                        <td className="px-4 py-2">{dateBR(i.issued_at)}</td>
-                        <td className="px-4 py-2">{dateBR(i.due_date)}</td>
-                        <td className="px-4 py-2">
+                        <td data-label="Emissão" className="px-4 py-2">{dateBR(i.issued_at)}</td>
+                        <td data-label="Vencimento" className="px-4 py-2">{dateBR(i.due_date)}</td>
+                        <td data-label="Origem" className="px-4 py-2">
                           <ProviderBadge provider={i.origin ?? i.provider} />
                         </td>
                       </tr>
@@ -650,7 +650,7 @@ function CustomerDetail() {
             </CardHeader>
             <CardContent className="p-0">
               <div className="overflow-x-auto">
-                <table className="w-full text-sm">
+                <table data-view="records" className="w-full text-sm">
                   <thead className="bg-muted/50 text-xs uppercase text-muted-foreground">
                     <tr>
                       <th className="px-4 py-2 text-left">Data</th>
@@ -663,15 +663,15 @@ function CustomerDetail() {
                   <tbody>
                     {data.payments.map((p) => (
                       <tr key={p.id} className="border-t">
-                        <td className="px-4 py-2">{dateBR(p.paid_at)}</td>
-                        <td className="px-4 py-2 text-right">
+                        <td data-label="Data" className="px-4 py-2">{dateBR(p.paid_at)}</td>
+                        <td data-label="Valor" className="px-4 py-2 text-right">
                           <Money cents={p.amount_cents} />
                         </td>
-                        <td className="px-4 py-2">
+                        <td data-label="Situação" className="px-4 py-2">
                           <StatusPill status={p.status} kind="payment" />
                         </td>
-                        <td className="px-4 py-2">{p.method_summary ?? p.method ?? "—"}</td>
-                        <td className="px-4 py-2 text-muted-foreground">
+                        <td data-label="Meio" className="px-4 py-2">{p.method_summary ?? p.method ?? "—"}</td>
+                        <td data-label="Referência" className="px-4 py-2 text-muted-foreground">
                           {p.reference ?? p.failure_reason ?? "—"}
                         </td>
                       </tr>
@@ -694,7 +694,7 @@ function CustomerDetail() {
             </CardHeader>
             <CardContent className="p-0">
               <div className="overflow-x-auto">
-                <table className="w-full text-sm">
+                <table data-view="records" className="w-full text-sm">
                   <thead className="bg-muted/50 text-xs uppercase text-muted-foreground">
                     <tr>
                       <th className="px-4 py-2 text-left">Pessoa</th>
@@ -706,10 +706,10 @@ function CustomerDetail() {
                   <tbody>
                     {data.members.map((m) => (
                       <tr key={m.user_id} className="border-t">
-                        <td className="px-4 py-2">{m.full_name ?? m.user_id.slice(0, 8)}</td>
-                        <td className="px-4 py-2">{m.role}</td>
-                        <td className="px-4 py-2">{m.status === "active" ? "Ativo" : "Revogado"}</td>
-                        <td className="px-4 py-2">{dateBR(m.created_at)}</td>
+                        <td data-label="Pessoa" className="px-4 py-2">{m.full_name ?? m.user_id.slice(0, 8)}</td>
+                        <td data-label="Papel" className="px-4 py-2">{m.role}</td>
+                        <td data-label="Situação" className="px-4 py-2">{m.status === "active" ? "Ativo" : "Revogado"}</td>
+                        <td data-label="Desde" className="px-4 py-2">{dateBR(m.created_at)}</td>
                       </tr>
                     ))}
                     {data.members.length === 0 && (

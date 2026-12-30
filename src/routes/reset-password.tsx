@@ -1,3 +1,4 @@
+import { ThemeToggle } from "@/components/theme-toggle";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -84,27 +85,30 @@ function ResetPasswordPage() {
   };
 
   return (
-    <div className="relative flex min-h-screen flex-col bg-background">
-      <header className="w-full px-4 pt-4 sm:absolute sm:left-4 sm:top-4 sm:z-10 sm:w-auto sm:p-0">
+    <div className="jm-login relative flex min-h-dvh flex-col bg-background">
+      <header className="flex w-full items-center justify-between border-b bg-card px-3 py-2 sm:px-8 sm:py-3">
         <Button variant="ghost" size="sm" asChild className="gap-2">
           <Link to="/entrar">
             <IconBox icon={ArrowLeft} size="xs" bgColor="bg-muted" iconColor="text-foreground" />
             Voltar para entrar
           </Link>
         </Button>
+        <ThemeToggle />
       </header>
 
-      <div className="flex flex-1 flex-col items-center justify-center px-4 py-8">
-        <div className="w-full max-w-md space-y-6">
-          <div className="text-center">
-            <JurisMindMark size={48} context={JURISMIND_CONTEXT.auth} rounded className="mb-4" />
-            <h1 className="text-3xl font-bold text-foreground">Redefinir senha</h1>
+      <div className="flex flex-1 flex-col items-center justify-center px-5 py-8 sm:pb-20">
+        <div className="w-full max-w-[410px] space-y-6">
+          <div className="text-left">
+            <div className="mb-7 flex items-center gap-2.5 text-[17px] font-semibold tracking-tight text-[var(--ink)]">
+              <JurisMindMark size={32} context={JURISMIND_CONTEXT.header} /> JurisMind AI
+            </div>
+            <h1 className="text-page-title text-[var(--ink)]">Redefinir senha</h1>
             <p className="mt-2 text-sm text-muted-foreground">
               Escolha uma nova senha para acessar sua conta.
             </p>
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-4 rounded-2xl border bg-card p-6 shadow-sm">
+          <form onSubmit={handleSubmit} className="space-y-4 border-y border-border py-6">
             <div className="space-y-2">
               <Label htmlFor="new-password" className="flex items-center gap-2 text-sm font-medium">
                 <IconBox icon={Lock} size="xs" />
@@ -112,7 +116,7 @@ function ResetPasswordPage() {
               </Label>
               <Input
                 id="new-password"
-                type="password"
+                type="password" autoComplete="new-password"
                 placeholder="••••••••"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
@@ -128,7 +132,7 @@ function ResetPasswordPage() {
               </Label>
               <Input
                 id="confirm-password"
-                type="password"
+                type="password" autoComplete="new-password"
                 placeholder="••••••••"
                 value={confirm}
                 onChange={(e) => setConfirm(e.target.value)}
