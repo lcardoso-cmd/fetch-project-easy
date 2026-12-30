@@ -53,7 +53,9 @@ function parsePageMarkers(text: string, pages: number[]): ParsedPageMarkers {
   for (const match of text.matchAll(marker)) {
     const page = Number(match[1]);
     if (!requested.has(page)) continue;
-    if (found.has(page)) duplicated.add(page);
+    // Um marcador de outra página dentro do texto indica truncamento.
+    if (found.has(page) || /---\s*(?:Fim\s+da\s+)?P[áa]gina\s+\d+\s*---/i.test(match[2] ?? ""))
+      duplicated.add(page);
     else found.set(page, (match[2] ?? "").trim());
   }
 
@@ -70,8 +72,8 @@ function parsePageMarkers(text: string, pages: number[]): ParsedPageMarkers {
 function singlePageText(text: string, page: number): string {
   const parsed = parsePageMarkers(text, [page]);
   if (parsed.invalidPages.length === 0) return parsed.pages[0]?.text.trim() ?? "";
-  // Em chamada de página única não existe risco de associação à página errada.
-  return text.replace(/---\s*(?:Fim\s+da\s+)?P[áa]gina\s+\d+\s*---/gi, "").trim();
+  // Nunca atribuir marcadores divergentes ou truncados à página solicitada.
+  return /---\s*(?:Fim\s+da\s+)?P[áa]gina\s+\d+/i.test(text) ? "" : text.trim();
 }
 
 /**
@@ -84,6 +86,8 @@ export async function ocrPdfPages(opts: {
   filename: string;
   pages: number[];
   batchSize?: number;
+  /** Em manutenção com orçamento limitado, preservar falhas para nova conferência. */
+  allowEscalation?: boolean;
   deadlineAt?: number;
   /** Persiste cada lote antes de o próximo começar. */
   onBatch?: (outcome: Omit<OcrBatchOutcome, "incomplete">) => void | Promise<void>;
@@ -128,6 +132,11 @@ export async function ocrPdfPages(opts: {
     // Só páginas ausentes, duplicadas, truncadas ou cujo lote falhou sobem
     // para o modelo Pro. O restante permanece no modelo rápido e econômico.
     for (const page of pagesToEscalate) {
+      if (opts.allowEscalation === false) {
+        batchResults.push({ page, text: "", error: "Transcrição pendente de conferência" });
+        batchFailed.push(page);
+        continue;
+      }
       if (opts.deadlineAt && Date.now() >= opts.deadlineAt) {
         incomplete = true;
         break;

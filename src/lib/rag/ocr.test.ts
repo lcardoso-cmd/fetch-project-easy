@@ -107,4 +107,32 @@ describe("OCR de PDF em lotes", () => {
     ]);
     expect(visionExtractPdfSlice).toHaveBeenCalledTimes(3);
   });
+
+  it("mantém a lacuna se o recorte isolado retornar o número de outra página", async () => {
+    vi.mocked(visionExtractPdfSlice).mockResolvedValue(
+      "--- Página 2 ---\nOutra folha\n--- Fim da Página 2 ---",
+    );
+    const result = await ocrPdfPages({
+      bytes: await pdfWithPages(2),
+      filename: "teste.pdf",
+      pages: [1],
+    });
+    expect(result.blocks).toHaveLength(0);
+    expect(result.failedPages).toEqual([1]);
+  });
+
+  it("respeita o limite sem modelo adicional e não mistura duas páginas", async () => {
+    vi.mocked(visionExtractPdfSlice).mockResolvedValueOnce(
+      "--- Página 1 ---\nUm\n--- Página 2 ---\nDois\n--- Fim da Página 1 ---",
+    );
+    const result = await ocrPdfPages({
+      bytes: await pdfWithPages(2),
+      filename: "teste.pdf",
+      pages: [1, 2],
+      allowEscalation: false,
+    });
+    expect(result.failedPages).toEqual([1, 2]);
+    expect(result.blocks).toHaveLength(0);
+    expect(visionExtractPdfSlice).toHaveBeenCalledTimes(1);
+  });
 });

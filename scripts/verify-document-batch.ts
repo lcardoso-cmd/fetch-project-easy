@@ -24,8 +24,8 @@ async function main() {
     "Identificação inválida",
   );
   check(
-    ["inspect", "index", "test", "all"].includes(mode),
-    "Selecione inspect, index, test ou all",
+    ["inspect", "index", "test", "all", "recover"].includes(mode),
+    "Selecione inspect, index, test, recover ou all",
   );
   const questions = JSON.parse(questionsJson) as string[];
   const testing = ["test", "all"].includes(mode);
@@ -111,7 +111,14 @@ async function main() {
         .eq("metadata->>index_run_id", runId)
         .order("chunk_index");
       check(
-        !error && chunks?.length === progress.batch_size,
+        !error &&
+          chunks &&
+          (chunks.length === progress.batch_size ||
+            (mode === "recover" &&
+              chunks.length > Number(progress.batch_size) &&
+              chunks
+                .slice(Number(progress.batch_size))
+                .every((k) => (k.metadata as { recovered?: boolean })?.recovered))),
         "Índice incompleto na parte " + doc.part_index,
       );
       for (const [k, row] of chunks.entries()) {
@@ -130,7 +137,11 @@ async function main() {
       const missing = Array.from(
         { length: doc.page_count },
         (_, i) => i + doc.page_offset + 1,
-      ).filter((p) => !pages.has(p));
+      ).filter(
+        (p) =>
+          !pages.has(p) &&
+          !(Array.isArray(progress.blank_pages) && progress.blank_pages.includes(p)),
+      );
       return { doc, job, chunks, progress, missing };
     }),
   );
@@ -149,6 +160,48 @@ async function main() {
     }),
   );
   if (mode === "inspect") return;
+  if (mode === "recover") {
+    const { recoverPages } = await import("./recover-pages");
+    const blankList = JSON.parse(questionsJson) as number[];
+    const gaps = new Set(batches.flatMap((b) => b.missing));
+    check(
+      !pending.length &&
+        gaps.size <= 120 &&
+        Array.isArray(blankList) &&
+        blankList.length <= 6 &&
+        blankList.every((p) => Number.isInteger(p) && p > 0 && p <= end),
+      "Escopo de recuperação inválido",
+    );
+    const budget = { calls: 48, end: Date.now() + 12 * 60_000 };
+    const queue = batches.filter((b) => b.missing.length > 0);
+    const blanks = new Set(blankList);
+    const worker = async () => {
+      while (queue.length && Date.now() < budget.end) {
+        const b = queue.shift()!;
+        check(b.job.status === "done", "Leitura ainda em andamento");
+        await runWithUsageContext({ caseId, organizationId, userId, feature: "ocr_pdf" }, () =>
+          recoverPages({
+            org: organizationId,
+            user: userId,
+            caseId,
+            run: runId,
+            docId: b.doc.id,
+            jobId: b.job.id,
+            start: b.doc.page_offset!,
+            size: b.doc.page_count!,
+            first: b.chunks.length,
+            progress: b.progress,
+            missing: b.missing,
+            blanks,
+            authorize,
+            budget,
+          }),
+        );
+      }
+    };
+    await Promise.all([worker(), worker()]);
+    return;
+  }
   check(size <= 13_000_000 && pending.length <= 11000, "Acima do limite de execução");
   const ctx = { caseId, organizationId, userId };
   if (mode === "all" || mode === "index") {
@@ -335,6 +388,10 @@ main().catch((e) => {
   // Nunca emitir documentos, trechos, dados de autenticação ou respostas do gateway no log.
   const msg = String(e?.message ?? "Falha");
   const code = String(e?.cause?.code ?? "");
-  console.error("BATCH_STOP", msg.split(":")[0].slice(0, 95), /^[A-Z0-9]{5,10}$/.test(code) ? code : "");
+  console.error(
+    "BATCH_STOP",
+    msg.split(":")[0].slice(0, 95),
+    /^[A-Z0-9]{5,10}$/.test(code) ? code : "",
+  );
   process.exitCode = 1;
 });

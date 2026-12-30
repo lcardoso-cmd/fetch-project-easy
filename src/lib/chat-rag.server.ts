@@ -306,7 +306,13 @@ export async function prepareRagRun(opts: {
       });
       const known = new Set(primary.map((p) => p.id));
       neighbors = ((nb ?? []) as Candidate[])
-        .filter((r) => !known.has(r.id))
+        // Em leituras retomadas, a ordem de inserção pode diferir da ordem das folhas.
+        .filter((r) => !known.has(r.id) && primary.some((anchor) =>
+          anchor.document_id === r.document_id &&
+          anchor.chunk_index != null && r.chunk_index != null &&
+          Math.abs(anchor.chunk_index - r.chunk_index) === 1 &&
+          (r.page_start == null || anchor.page_start == null || Math.abs(r.page_start - anchor.page_start) <= 1)
+        ))
         .slice(0, tier === "max" ? 8 : 4)
         .map((r) => ({ ...r, vector_similarity: null, fts_rank: null }));
     }
