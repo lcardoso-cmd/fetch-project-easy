@@ -1,6 +1,6 @@
 import { cosine, documentQuery, rankLexical, termsForSearch } from "./rag/lexical";
 import { pageWithinFile, storeCitation, verifiedFolio } from "./rag/provenance";
-import { isDocUsable, withIndexStatus } from "./documents/usable";
+import { isDocUsable } from "./documents/usable";
 // Server-only helper com a lógica de RAG + tool loop compartilhada entre
 // o serverFn `askWithRag` (bloqueante) e o route SSE `/api/chat/stream`.
 import type { ChatMessage, ToolDef } from "./ai.server";
@@ -153,22 +153,40 @@ export async function prepareRagRun(opts: {
     throw new Error("Caso não encontrado ou você não tem acesso a ele.");
   }
 
-  const { data: allDocs, error: docsError } = await supabase
-    .from("documents")
-    .select("id, filename, processing_status, updated_at, document_chunks(count)")
-    .eq("case_id", data.case_id)
-    .eq("organization_id", organizationId)
-    .order("created_at", { ascending: false });
-
-  if (docsError) throw new Error("Não foi possível conferir os documentos do caso.");
+  const { withStepRetry } = await import("./rag/step-retry");
+  // Só precisamos saber se o arquivo tem algum trecho. Contar todo o índice
+  // em cada pergunta penaliza casos longos. A consulta mantém a RLS ativa.
+  const allDocs = await withStepRetry("documentos", async () => {
+    const { data: rows, error } = await supabase
+      .from("documents")
+      .select("id, filename, processing_status, updated_at, document_chunks(id)")
+      .eq("case_id", data.case_id)
+      .eq("organization_id", organizationId)
+      .limit(1, { referencedTable: "document_chunks" })
+      .order("created_at", { ascending: false });
+    if (error) throw error;
+    return rows ?? [];
+  }, {
+    attempts: 3,
+    baseDelayMs: 450,
+    isRetryable: (e) => {
+      const code = (e as { code?: string } | null)?.code ?? "";
+      return /^(57014|08[0-9A-Z]{3}|53300|57P03|PGRST00[0-3])$/.test(code) ||
+        /timeout|fetch failed|network|connection reset|bad gateway|service unavailable/i.test(
+          String((e as { message?: string } | null)?.message ?? "")
+        );
+    },
+  }).catch((cause: unknown) => {
+    throw new Error("Não foi possível conferir os documentos do caso.", { cause });
+  });
   const selectedSet =
     data.selected_doc_ids && data.selected_doc_ids.length > 0
       ? new Set(data.selected_doc_ids)
       : null;
 
-  const activeDocs = (allDocs ?? []).map(withIndexStatus).filter(
-    (d: { id: string; processing_status: string }) =>
-      isDocUsable(d.processing_status) &&
+  const activeDocs = allDocs.filter(
+    (d: { id: string; processing_status: string; document_chunks: {id: string}[] }) =>
+      isDocUsable(d.processing_status) && d.document_chunks?.length > 0 &&
       (!selectedSet || selectedSet.has(d.id)),
   );
 
@@ -194,7 +212,7 @@ export async function prepareRagRun(opts: {
   const activeDocIds = activeDocs.map((d: { id: string }) => d.id);
   const docFilter = activeDocIds;
 
-  const { withStepRetry } = await import("./rag/step-retry");
+
   const listResults = await Promise.all(queries.map(async (q, qi) => {
     const emb = embs[qi];
     if (!emb || !docFilter.length) return [] as Candidate[];
