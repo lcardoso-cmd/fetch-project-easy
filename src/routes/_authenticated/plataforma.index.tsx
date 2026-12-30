@@ -10,7 +10,6 @@ import {
   AlertTriangle,
   ArrowRight,
   TrendingUp,
-  Receipt,
   Timer,
 } from "lucide-react";
 import { getCommercialKpis } from "@/lib/platform-billing.functions";
@@ -31,13 +30,13 @@ export const Route = createFileRoute("/_authenticated/plataforma/")({
   },
   head: () => ({
     meta: [
-      { title: "Backoffice comercial — JurisMind" },
+      { title: "Gestão dos escritórios — JurisMind" },
       {
         name: "description",
         content:
           "Painel B2B da JurisMind: clientes, assinaturas, receita recorrente, faturas e consumo de IA.",
       },
-      { property: "og:title", content: "Backoffice comercial — JurisMind" },
+      { property: "og:title", content: "Gestão dos escritórios — JurisMind" },
       {
         property: "og:description",
         content: "Operação comercial do SaaS jurídico JurisMind.",
@@ -56,13 +55,21 @@ function PlatformOverview() {
     queryFn: () => fn(),
   });
 
-  const dash = isLoading ? "…" : undefined;
+  const dash = isLoading ? "…" : error ? "—" : undefined;
 
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Backoffice comercial"
-        subtitle="Operação B2B da JurisMind — clientes, receita recorrente, cobrança e consumo."
+        title="Gestão dos escritórios"
+        subtitle="Assinaturas, recebimentos e uso da plataforma."
+        actions={
+          <Link
+            className="rounded-md bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground"
+            to="/plataforma/clientes"
+          >
+            Abrir escritórios
+          </Link>
+        }
       />
 
       {error && (
@@ -73,32 +80,74 @@ function PlatformOverview() {
         </Card>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <section
+        className="grid gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-3"
+        aria-label="Financeiro do mês"
+      >
+        {(
+          [
+            ["Recebimentos do mês", data?.receivedCents],
+            ["Faturas em aberto", data?.openInvoiceCents],
+            ["Do total em aberto, vencido", data?.overdueInvoiceCents],
+          ] as const
+        ).map(([label, value]) => (
+          <div key={label} className="bg-card px-5 py-5">
+            <p className="text-sm text-muted-foreground">{label}</p>
+            <p className="mt-1 text-2xl font-semibold tabular-nums tracking-tight">
+              {dash ?? formatMoneyCents(value)}
+            </p>
+          </div>
+        ))}
+      </section>
+
+      {data && (
+        <section className="overflow-hidden rounded-xl border bg-card">
+          <h2 className="px-5 py-4 text-lg font-semibold">Escritórios que exigem atenção</h2>
+          {data.attention.length === 0 && (
+            <p className="border-t px-5 py-4 text-sm text-muted-foreground">
+              Sem atrasos ou avaliações próximas do vencimento.
+            </p>
+          )}
+          {data.attention.map((o) => (
+            <Link
+              key={o.id + o.reason}
+              to="/plataforma/clientes/$id"
+              params={{ id: o.id }}
+              className="flex flex-wrap items-center gap-x-6 gap-y-1 border-t px-5 py-4 text-sm hover:bg-muted"
+            >
+              <strong className="mr-auto font-semibold">{o.name}</strong>
+              <span>{o.reason}</span>
+              <ArrowRight className="size-4" />
+            </Link>
+          ))}
+        </section>
+      )}
+
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <KpiCard label="Receita anual projetada" value={dash ?? formatMoneyCents(data?.arrCents)} />
         <KpiCard
           icon={<Building2 className="h-4 w-4" />}
-          label="Clientes"
+          label="Escritórios"
           value={dash ?? String(data?.customers ?? 0)}
           hint={
-            data
-              ? `${data.newLast30} novos · ${data.churnedLast30} cancelados (30d)`
-              : undefined
+            data ? `${data.newLast30} novos · ${data.churnedLast30} cancelados (30d)` : undefined
           }
         />
         <KpiCard
           icon={<TrendingUp className="h-4 w-4" />}
-          label="MRR"
+          label="Receita mensal contratada"
           value={dash ?? formatMoneyCents(data?.mrrCents ?? 0)}
-          hint={data ? `ARR ${formatMoneyCents(data.arrCents)}` : undefined}
+          hint="Equivalente mensal dos contratos ativos"
         />
         <KpiCard
           icon={<CreditCard className="h-4 w-4" />}
-          label="Clientes pagantes"
+          label="Assinaturas ativas com valor"
           value={dash ?? String(data?.payingCustomers ?? 0)}
           hint={data ? `${data.convertedLast30} conversões em 30 dias` : undefined}
         />
         <KpiCard
           icon={<Users className="h-4 w-4" />}
-          label="Usuários ativos (30d)"
+          label="Usuários do chat em 30 dias"
           value={dash ?? String(data?.activeUsersLast30 ?? 0)}
         />
         <KpiCard
@@ -113,11 +162,6 @@ function PlatformOverview() {
           hint={data ? `${formatMoneyCents(data.overdueInvoiceCents)} vencidos` : undefined}
         />
         <KpiCard
-          icon={<Receipt className="h-4 w-4" />}
-          label="Faturas em aberto"
-          value={dash ?? formatMoneyCents(data?.openInvoiceCents ?? 0)}
-        />
-        <KpiCard
           label="Custo de IA no mês"
           value={dash ?? `US$ ${(data?.aiCostMonthUsd ?? 0).toFixed(2)}`}
         />
@@ -126,7 +170,7 @@ function PlatformOverview() {
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Clientes por situação</CardTitle>
+            <CardTitle className="text-base">Escritórios por situação</CardTitle>
             <CardDescription>Base atual de contratos.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-2">
@@ -134,9 +178,7 @@ function PlatformOverview() {
             {data &&
               Object.entries(data.byStatus).map(([status, count]) => (
                 <div key={status} className="flex items-center justify-between text-sm">
-                  <span>
-                    {(ORG_STATUS_LABELS as Record<string, string>)[status] ?? status}
-                  </span>
+                  <span>{(ORG_STATUS_LABELS as Record<string, string>)[status] ?? status}</span>
                   <span className="font-medium tabular-nums">{count}</span>
                 </div>
               ))}
@@ -155,7 +197,10 @@ function PlatformOverview() {
             {data ? (
               <>
                 <Row label="Avaliação gratuita" value={`${data.settings.trial_days} dias`} />
-                <Row label="Tolerância após vencimento" value={`${data.settings.grace_days} dias`} />
+                <Row
+                  label="Tolerância após vencimento"
+                  value={`${data.settings.grace_days} dias`}
+                />
                 <Row
                   label="Ao expirar a avaliação"
                   value={
@@ -186,7 +231,7 @@ function PlatformOverview() {
           <CardTitle className="text-base">Gestão comercial</CardTitle>
         </CardHeader>
         <CardContent className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-          <QuickLink to="/plataforma/clientes" label="Clientes e contratos" />
+          <QuickLink to="/plataforma/clientes" label="Escritórios e contratos" />
           <QuickLink to="/plataforma/assinaturas" label="Assinaturas" />
           <QuickLink to="/plataforma/faturas" label="Faturas" />
           <QuickLink to="/plataforma/pagamentos" label="Pagamentos" />

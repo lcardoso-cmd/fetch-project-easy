@@ -34,6 +34,9 @@ export type NavKey =
   | "hire-b2b"
   // Escritório
   | "integrations"
+  | "office-team"
+  | "office-usage"
+  | "office-identity"
   | "settings"
   // Plataforma
   | "platform"
@@ -150,8 +153,11 @@ export const NAV_ENTRIES: Record<NavKey, NavEntry> = {
     base: "Integrações do escritório (Google, Outlook, etc.).",
     requires: "integrations.view",
   },
+  "office-team": { base: "Advogados, convites e acesso aos casos.", requires: "members.view" },
+  "office-usage": { base: "Consumo de IA do escritório.", requires: "usage.view_organization" },
+  "office-identity": { base: "Identificação e dados do escritório.", requires: "members.manage" },
   settings: {
-    base: "Configurações do escritório, equipe e permissões.",
+    base: "Seus dados pessoais e profissionais.",
     requires: "members.view",
   },
 

@@ -220,9 +220,9 @@ function HomePage() {
       ) : null}
 
       <PageHeader
-        title="Início"
-        subtitle="Prioridades, prazos e andamento do seu trabalho."
-        actions={
+        title={scope === "org" ? "Visão do escritório" : "Meu painel"}
+        subtitle={new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "America/Sao_Paulo" })}
+        actions={hasOrgPermission("ai.use") &&
           <Button asChild className="min-h-10">
             <Link to="/assistente">
               <BrainCircuit className="mr-2 h-4 w-4" /> Perguntar à JurisMind
@@ -232,13 +232,13 @@ function HomePage() {
       />
 
       {/* Ações secundárias + escopo */}
-      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center [&_button]:w-full [&_button]:whitespace-nowrap sm:[&_button]:w-auto">
-        <Button variant="outline" size="sm" className="min-h-10" asChild>
+      <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-row sm:flex-wrap sm:items-center [&_button]:w-full sm:[&_button]:w-auto [&_svg]:shrink-0 [&_button]:whitespace-normal sm:[&_button]:whitespace-nowrap">
+        {hasOrgPermission("cases.create") && <Button variant="outline" size="sm" className="min-h-10" asChild>
           <Link to="/assistencias/nova">
             <Plus className="mr-2 h-4 w-4" /> Novo caso
           </Link>
-        </Button>
-        <UploadCasePicker cases={caseOptions} />
+        </Button>}
+        {hasOrgPermission("documents.upload") && <UploadCasePicker cases={caseOptions} />}
 
         <AddTaskDialog
           assignees={assignees}
@@ -276,7 +276,7 @@ function HomePage() {
           <div
             role="group"
             aria-label="Escopo do painel"
-            className="grid w-full grid-cols-2 rounded-md border border-border p-0.5 sm:ml-auto sm:flex sm:w-auto"
+            className="col-span-2 grid w-full grid-cols-2 rounded-lg bg-surface-3 p-1 sm:ml-auto sm:flex sm:w-auto"
           >
             <button
               type="button"
@@ -284,7 +284,7 @@ function HomePage() {
               aria-pressed={scope === "mine"}
               className={cn(
                 "min-h-9 whitespace-nowrap rounded-[5px] px-3 text-sm font-medium",
-                scope === "mine" ? "bg-primary text-primary-foreground" : "text-muted-foreground",
+                scope === "mine" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground",
               )}
             >
               Meu trabalho
@@ -295,7 +295,7 @@ function HomePage() {
               aria-pressed={scope === "org"}
               className={cn(
                 "min-h-9 whitespace-nowrap rounded-[5px] px-3 text-sm font-medium",
-                scope === "org" ? "bg-primary text-primary-foreground" : "text-muted-foreground",
+                scope === "org" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground",
               )}
             >
               Escritório
@@ -315,14 +315,14 @@ function HomePage() {
       ) : null}
 
       {/* Indicadores */}
-      {cockpitQuery.isLoading || !data ? (
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      {cockpitQuery.isError ? null : cockpitQuery.isLoading || !data ? (
+        <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border lg:grid-cols-4">
           {[0, 1, 2, 3].map((i) => (
             <Skeleton key={i} className="h-[76px] w-full rounded-lg" />
           ))}
         </div>
       ) : (
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border lg:grid-cols-4">
           <Indicator
             label="Prazos de hoje"
             value={data.indicators.deadlinesToday}
@@ -357,7 +357,7 @@ function HomePage() {
 
       {/* Prioridades + Agenda */}
       <div className="grid gap-6 lg:grid-cols-12">
-        <section className="space-y-3 lg:col-span-8">
+        <section className="min-w-0 space-y-3 lg:col-span-8">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="font-heading text-section-title">Prioridades</h2>
             <div role="group" aria-label="Filtrar prioridades" className="flex flex-wrap gap-1">
@@ -380,7 +380,7 @@ function HomePage() {
             </div>
           </div>
 
-          {cockpitQuery.isLoading || !data ? (
+          {cockpitQuery.isError ? null : cockpitQuery.isLoading || !data ? (
             <div className="space-y-2">
               {[0, 1, 2, 3, 4].map((i) => (
                 <Skeleton key={i} className="h-16 w-full rounded-lg" />
@@ -495,7 +495,7 @@ function HomePage() {
             </Button>
           </div>
 
-          {cockpitQuery.isLoading || !data ? (
+          {cockpitQuery.isError ? null : cockpitQuery.isLoading || !data ? (
             <Skeleton className="h-40 w-full rounded-lg" />
           ) : data.agenda.length === 0 ? (
             <p className="rounded-lg border border-border bg-card px-4 py-3 text-base text-muted-foreground">
@@ -573,7 +573,7 @@ function HomePage() {
             <Link to="/assistencias">Ver todos os casos</Link>
           </Button>
         </div>
-        {cockpitQuery.isLoading || !data ? (
+        {cockpitQuery.isError ? null : cockpitQuery.isLoading || !data ? (
           <Skeleton className="h-40 w-full rounded-lg" />
         ) : data.cases.length === 0 ? (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-card px-4 py-3">
@@ -711,13 +711,13 @@ function Indicator({
 }) {
   const content = (
     <>
-      <span className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
-        <Icon className="h-4 w-4" aria-hidden />
+      <span className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+        <Icon className="size-4 shrink-0" aria-hidden />
         {label}
       </span>
       <span
         className={cn(
-          "font-heading text-2xl leading-none",
+          "text-3xl font-semibold tabular-nums tracking-tight leading-none",
           tone === "danger" ? "text-destructive" : "text-foreground",
         )}
       >
@@ -726,12 +726,12 @@ function Indicator({
     </>
   );
   const classes = cn(
-    "flex min-h-[76px] w-full flex-col items-start justify-between gap-2 rounded-lg border p-4 text-left transition-colors",
+    "flex min-h-[108px] w-full flex-col items-start justify-between gap-3 bg-card p-4 text-left transition-colors hover:bg-surface-1 sm:p-5",
     tone === "danger"
-      ? "border-destructive/40 bg-destructive/5"
+      ? "shadow-[inset_0_-3px_var(--destructive)]"
       : tone === "attention"
-        ? "border-primary/40 bg-primary/5"
-        : "border-border bg-card hover:bg-muted/50",
+        ? "shadow-[inset_0_-3px_var(--brand-cyan)]"
+        : "hover:text-primary",
   );
 
   if (to) {

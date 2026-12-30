@@ -147,8 +147,8 @@ function buildNavSections(scope: ShellScope): NavSection[] {
             label: "Gestão",
             icon: Building2,
             items: [
-              link("platform-customers", "/plataforma/clientes", "Clientes SaaS", Building2, "startsWith"),
-              link("platform-users", "/plataforma/usuarios", "Usuários", Users2, "startsWith"),
+              link("platform-customers", "/plataforma/clientes", "Escritórios", Building2, "startsWith"),
+              link("platform-users", "/plataforma/usuarios", "Usuários da plataforma", Users2, "startsWith"),
             ],
           },
           {
@@ -198,6 +198,7 @@ function buildNavSections(scope: ShellScope): NavSection[] {
   return [
     {
       id: "office-main",
+      label: "Trabalho jurídico",
       description: sectionMeta("main"),
       nodes: [
         link("dashboard", "/painel", "Início", Home, "exact"),
@@ -205,16 +206,34 @@ function buildNavSections(scope: ShellScope): NavSection[] {
         link("assistant", "/assistente", "JurisMind AI", MessageSquare, "startsWith"),
         link("my-work", "/tarefas", "Meu trabalho", ClipboardCheck),
         link("library", "/documentos", "Biblioteca", FileArchive),
+        link("monitoring", "/publicacoes", "Monitoramento", FileSearch),
+      ],
+    },
+    {
+      id: "office-management",
+      label: "Escritório",
+      description: sectionMeta("office"),
+      nodes: [
+        link("office-team", "/configuracoes/equipe", "Equipe e acessos", Users2),
+        link("office-identity", "/configuracoes/escritorio", "Dados do escritório", Building2),
+        link("office-usage", "/configuracoes/consumo", "Consumo de IA", Gauge),
+        link("billing", "/organizacao/cobranca", "Plano e cobrança", CreditCard, "startsWith"),
       ],
     },
     {
       id: "office-modules",
-      label: "Módulos",
       description: sectionMeta("modules"),
       nodes: [
-        link("monitoring", "/publicacoes", "Monitoramento", FileSearch),
-        link("proposal", "/comercial", "Comercial", Handshake),
-        link("hire-b2b", "/contratar-b2b", "Serviços especializados", ShieldCheck, "startsWith"),
+        {
+          kind: "group",
+          id: "additional",
+          label: "Outros serviços",
+          icon: Layers,
+          items: [
+            link("proposal", "/comercial", "Comercial", Handshake),
+            link("hire-b2b", "/contratar-b2b", "Serviços especializados", ShieldCheck, "startsWith"),
+          ],
+        },
       ],
     },
   ];
@@ -224,8 +243,7 @@ function buildNavSections(scope: ShellScope): NavSection[] {
 export function buildFooterNav(scope: ShellScope = "office"): NavLink[] {
   if (scope === "b2b") return [];
   return [
-    link("billing", "/organizacao/cobranca", "Assinatura e cobrança", CreditCard, "startsWith"),
-    link("settings", "/configuracoes", "Administração", Settings2, "startsWith"),
+    link("settings", "/configuracoes", "Meu perfil", Settings2, "exact"),
   ];
 }
 
@@ -281,13 +299,13 @@ const rowHeight = "h-11 lg:h-10";
 const subRowHeight = "h-11 lg:h-9";
 const iconCls = "size-[17px] shrink-0";
 const idleText = "text-sidebar-foreground/[0.74] hover:bg-white/[0.06] hover:text-sidebar-foreground";
-const activeText = "bg-white/[0.08] text-sidebar-foreground";
+const activeText = "bg-sidebar-accent text-sidebar-primary";
 
 function ActiveMark() {
   return (
     <span
       aria-hidden="true"
-      className="absolute left-0 top-1/2 h-5 w-[2px] -translate-y-1/2 rounded-r-full bg-sidebar-primary"
+      className="absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-sidebar-primary"
     />
   );
 }
@@ -487,7 +505,7 @@ function NavTree({
       {sections.map((section) => (
         <div key={section.id} className="mb-2 last:mb-0">
           {section.label && !collapsed && (
-            <div className="px-2.5 pb-1 pt-3 text-[12px] font-semibold leading-4 tracking-[0.06em] text-sidebar-foreground">
+            <div className="px-3 pb-2 pt-4 text-[11px] font-semibold uppercase leading-4 tracking-[0.12em] text-sidebar-foreground/65">
               {section.label}
             </div>
           )}
@@ -608,7 +626,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   const { pathname } = useLocation();
   useAuth();
   useProfile();
-  const { hasOrgPermission, hasPlatformRole } = useAccess();
+  const { hasOrgPermission, hasPlatformRole, organization } = useAccess();
 
   const can = useCallback(
     (l: NavLink) =>
@@ -704,6 +722,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
     ));
 
   const buildStamp = (isCollapsed = false) => {
+    if (!import.meta.env.DEV) return null;
     const fullLabel = BUILD_INFO.identifiable
       ? `Commit ${BUILD_INFO.commit} · build ${BUILD_INFO.builtAt}`
       : `Build não identificado · ${BUILD_INFO.builtAt}`;
@@ -736,7 +755,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
           {/* Cabeçalho da sidebar: 56px */}
           <div
             className={cn(
-              "flex h-14 shrink-0 items-center gap-2 px-2.5",
+              "flex h-16 shrink-0 items-center gap-2 px-4",
               collapsed && "justify-center px-0",
             )}
           >
@@ -780,7 +799,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
 
           <nav
             aria-label="Navegação principal"
-            className="sidebar-scroll min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-2 py-1"
+            className="sidebar-scroll min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-2.5 py-1"
           >
             {navTree({ collapsed })}
           </nav>
@@ -826,7 +845,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
                   )}
                   <nav
                     aria-label="Navegação principal"
-                    className="sidebar-scroll min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-2 py-1"
+                    className="sidebar-scroll min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-2.5 py-1"
                   >
                     {navTree({ onNavigate: () => setMobileOpen(false) })}
                   </nav>
@@ -857,14 +876,14 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
             </div>
           </header>
 
-          <header className="hidden h-14 items-center justify-between gap-4 border-b border-border bg-header pl-6 pr-[4.5rem] lg:flex xl:pl-10">
+          <header className="hidden h-16 items-center justify-between gap-4 border-b border-border bg-header pl-6 pr-[4.5rem] lg:flex xl:pl-10">
             <div className="flex min-w-0 items-center gap-3">
               <nav aria-label="Trilha de navegação" className="flex min-w-0 items-center gap-2">
                 <Link
                   to={scope === "b2b" ? "/plataforma" : "/painel"}
-                  className="whitespace-nowrap text-[13px] font-medium text-muted-foreground transition-colors hover:text-foreground"
+                  className="max-w-64 truncate text-[13px] font-medium text-muted-foreground transition-colors hover:text-foreground"
                 >
-                  {scope === "b2b" ? "Administração B2B" : "Ambiente do escritório"}
+                  {scope === "b2b" ? "Administração B2B" : (organization?.name || "Escritório")}
                 </Link>
                 <span aria-hidden="true" className="text-muted-foreground">
                   /
@@ -883,7 +902,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
           </header>
 
           <main className="flex-1 overflow-y-auto lg:pr-14">
-            <div className="mx-auto w-full max-w-[1600px] px-4 py-6 md:px-6 lg:px-10 lg:py-8">
+            <div className="mx-auto w-full max-w-[1480px] px-4 py-5 sm:px-6 lg:px-7 lg:py-8 xl:px-10">
               {children}
             </div>
           </main>

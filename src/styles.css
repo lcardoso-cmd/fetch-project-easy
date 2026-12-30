@@ -129,7 +129,7 @@
 
   /* Tema claro institucional: canvas marfim/cinza derivado do navy,
    * cards brancos delimitados, texto navy. */
-  --background: oklch(0.976 0.004 271.4);      /* #F6F7FA */
+  --background: oklch(0.979 0.004 257);
   --foreground: oklch(0.154 0.107 264.1);      /* navy #000038 */
   --card: oklch(1 0 0);                        /* #FFFFFF */
   --card-foreground: var(--foreground);
@@ -145,8 +145,8 @@
   --accent-foreground: var(--foreground);
   --destructive: oklch(0.52 0.21 25);
   --destructive-foreground: oklch(1 0 0);
-  --border: oklch(0.894 0.014 268.5);          /* #D8DCE6 */
-  --input: oklch(0.894 0.014 268.5);
+  --border: oklch(0.901 0.012 257);
+  --input: oklch(0.79 0.022 257);
   --ring: var(--brand-navy);
   --chart-1: var(--brand-navy);
   --chart-2: oklch(0.30 0.13 278);
@@ -369,16 +369,17 @@
  * Nenhuma delas desce abaixo de 12px. */
 @utility text-page-title {
   font-family: var(--font-heading);
-  font-size: 1.75rem; /* 28px */
+  font-size: clamp(1.5rem, 2.2vw, 1.875rem);
   line-height: 1.18;
-  font-weight: 700;
-  letter-spacing: -0.015em;
+  font-weight: 600;
+  letter-spacing: -0.035em;
 }
 
 @utility text-section-title {
   font-family: var(--font-heading);
-  font-size: 1.375rem; /* 22px */
-  line-height: 1.25;
+  font-size: 1.1875rem;
+  line-height: 1.32;
+  letter-spacing: -0.02em;
   font-weight: 600;
 }
 

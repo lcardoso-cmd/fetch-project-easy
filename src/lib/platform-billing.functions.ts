@@ -1,3 +1,4 @@
+import { financialPosition, businessDate } from "./office-finance";
 /**
  * Backoffice comercial e administrativo B2B (visão JurisMind).
  *
@@ -9,11 +10,11 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import {
+  monthlyEquivalentCents,
   billingEnvironmentSchema,
   billingIntervalSchema,
   commercialSettingsSchema,
   entitlementKeySchema,
-  monthlyEquivalentCents,
 } from "@/lib/billing-shared";
 import { getStripeErrorMessage } from "@/lib/stripe.server";
 
@@ -52,25 +53,41 @@ export const getCommercialKpis = createServerFn({ method: "GET" })
     const admin = await assertStaff(context.userId);
     const now = Date.now();
     const cutoff30 = new Date(now - MONTH_MS).toISOString();
-    const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString();
+    const today = businessDate(now);
+    const monthStart = today.slice(0, 7) + "-01T00:00:00-03:00";
 
-    const [orgsRes, subsRes, invoicesRes, usageRes, activeUsersRes] = await Promise.all([
+    // Evitar que o limite de linhas da API reduza totais e contagens silenciosamente.
+    async function allRows(query: ReturnType<Admin["from"]>) {
+      const data: any[] = [];
+      const size = 500;
+      const ordered = query.order("id");
+      for (;;) {
+        const page = await ordered.range(data.length, data.length + size - 1);
+        if (page.error || !page.data) throw new Error("Falha ao consultar os dados da plataforma.");
+        data.push(...page.data);
+        if (page.data.length < size) return { data };
+      }
+    }
+    const [orgsRes, subsRes, invoicesRes, usageRes, activeUsersRes, paymentsRes] = await Promise.all([
       admin
         .from("organizations")
         .select(
-          "id, status, created_at, trial_ends_at, trial_extension_days, cancelled_at, converted_at",
+          "id, name, status, created_at, trial_ends_at, trial_extension_days, cancelled_at, converted_at",
         ),
       admin
         .from("organization_subscriptions")
-        .select("organization_id, status, amount_cents, billing_interval, plan_id, currency"),
+        .select("organization_id, status, amount_cents, billing_interval, plan_id, currency, provider, environment").eq("currency", "BRL"),
       admin
         .from("organization_invoices")
-        .select("id, status, total_cents, due_date, organization_id"),
+        .select("id, status, total_cents, due_date, organization_id, origin, environment").eq("currency", "BRL"),
       admin.from("ai_usage_events").select("cost_usd").gte("created_at", monthStart),
       admin.from("ai_chat_messages").select("user_id").gte("created_at", cutoff30),
-    ]);
+      admin.from("organization_payments").select("organization_id, status, amount_cents, provider, environment")
+        .gte("paid_at", monthStart).lte("paid_at", new Date(now).toISOString()),
+    ].map(allRows));
 
     const orgs = (orgsRes.data ?? []) as Array<{
+      name: string;
       id: string;
       status: string;
       created_at: string;
@@ -79,18 +96,9 @@ export const getCommercialKpis = createServerFn({ method: "GET" })
       cancelled_at: string | null;
       converted_at: string | null;
     }>;
-    const subs = (subsRes.data ?? []) as Array<{
-      organization_id: string;
-      status: string;
-      amount_cents: number;
-      billing_interval: string;
-    }>;
-    const invoices = (invoicesRes.data ?? []) as Array<{
-      status: string;
-      total_cents: number;
-      due_date: string | null;
-    }>;
-
+    const { mrrCents, openInvoiceCents, overdueInvoiceCents, receivedCents, payingCustomers, late } =
+      financialPosition(subsRes.data ?? [], invoicesRes.data ?? [], paymentsRes.data ?? [], today);
+    const attention: Array<{ id: string; name: string; reason: string }> = [];
     const byStatus: Record<string, number> = {};
     let trialsEndingIn7 = 0;
     let newLast30 = 0;
@@ -103,32 +111,14 @@ export const getCommercialKpis = createServerFn({ method: "GET" })
         churnedLast30 += 1;
       if (o.converted_at && new Date(o.converted_at).getTime() >= now - MONTH_MS)
         convertedLast30 += 1;
+      if (late.has(o.id)) attention.push({ id: o.id, name: o.name, reason: "Cobrança em atraso" });
       if (o.status === "trial" && o.trial_ends_at) {
         const end =
           new Date(o.trial_ends_at).getTime() + (o.trial_extension_days ?? 0) * 24 * 60 * 60 * 1000;
-        if (end >= now && end <= now + 7 * 24 * 60 * 60 * 1000) trialsEndingIn7 += 1;
-      }
-    }
-
-    let mrrCents = 0;
-    let payingCustomers = 0;
-    let delinquentCustomers = 0;
-    for (const s of subs) {
-      if (s.status === "active" || s.status === "past_due") {
-        mrrCents += monthlyEquivalentCents(s.amount_cents, s.billing_interval);
-        payingCustomers += 1;
-        if (s.status === "past_due") delinquentCustomers += 1;
-      }
-    }
-
-    let openInvoiceCents = 0;
-    let overdueInvoiceCents = 0;
-    for (const i of invoices) {
-      if (i.status === "open" || i.status === "overdue") {
-        openInvoiceCents += i.total_cents ?? 0;
-        const overdue =
-          i.status === "overdue" || (i.due_date && new Date(i.due_date).getTime() < now);
-        if (overdue) overdueInvoiceCents += i.total_cents ?? 0;
+        if (end <= now + 7 * 864e5) {
+          if (end >= now) trialsEndingIn7 += 1;
+          attention.push({ id: o.id, name: o.name, reason: (end < now ? "Avaliação vencida em " : "Avaliação até ") + businessDate(end).split("-").reverse().join("/") });
+        }
       }
     }
 
@@ -150,7 +140,8 @@ export const getCommercialKpis = createServerFn({ method: "GET" })
       convertedLast30,
       trialsEndingIn7,
       payingCustomers,
-      delinquentCustomers,
+      delinquentCustomers: late.size,
+      attention, receivedCents,
       mrrCents,
       arrCents: mrrCents * 12,
       openInvoiceCents,
@@ -219,7 +210,7 @@ export const listOrganizations = createServerFn({ method: "POST" })
         ? admin
             .from("organization_subscriptions")
             .select(
-              "organization_id, status, amount_cents, billing_interval, plans!organization_subscriptions_plan_id_fkey(code, name)",
+              "organization_id, status, amount_cents, billing_interval, provider, environment, currency, plans!organization_subscriptions_plan_id_fkey(code, name)",
             )
             .in("organization_id", ids)
             .in("status", ["trialing", "active", "past_due", "suspended"])
@@ -233,8 +224,10 @@ export const listOrganizations = createServerFn({ method: "POST" })
         : Promise.resolve({ data: [] as any[] }),
     ]);
 
+    if (subsRes.error || membersRes.error) throw new Error("Não foi possível consultar os vínculos e planos.");
     const subByOrg = new Map<string, any>();
     for (const s of (subsRes.data ?? []) as any[]) {
+      if (s.provider !== "manual" && s.environment !== "live") continue;
       if (!subByOrg.has(s.organization_id)) subByOrg.set(s.organization_id, s);
     }
     const memberCount = new Map<string, number>();
@@ -249,7 +242,7 @@ export const listOrganizations = createServerFn({ method: "POST" })
         plan_code: sub?.plans?.code ?? null,
         plan_name: sub?.plans?.name ?? null,
         subscription_status: sub?.status ?? null,
-        mrr_cents: sub ? monthlyEquivalentCents(sub.amount_cents, sub.billing_interval) : 0,
+        mrr_cents: sub?.status === "active" && sub.currency === "BRL" ? monthlyEquivalentCents(sub.amount_cents, sub.billing_interval) : 0,
         active_members: memberCount.get(r.id) ?? 0,
       };
     });

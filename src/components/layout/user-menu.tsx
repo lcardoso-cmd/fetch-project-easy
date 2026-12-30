@@ -1,3 +1,6 @@
+import { useServerFn } from "@tanstack/react-start";
+import { selectOffice } from "@/lib/access.functions";
+import { toast } from "sonner";
 import { Link } from "@tanstack/react-router";
 import { LogOut, Settings, LayoutDashboard, UserCog, HelpCircle } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -10,6 +13,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useAccess } from "@/hooks/use-access";
 import { useAuth } from "@/hooks/use-auth";
 import { useProfile } from "@/hooks/use-profile";
 
@@ -24,6 +28,8 @@ function initialsFrom(name?: string | null, email?: string | null) {
 }
 
 export function UserMenu({ compact = false }: { compact?: boolean }) {
+  const switchOffice = useServerFn(selectOffice);
+  const { hasOrgPermission, memberships, organization } = useAccess();
   const { user, signOut } = useAuth();
   const { data: profile } = useProfile();
 
@@ -55,7 +61,26 @@ export function UserMenu({ compact = false }: { compact?: boolean }) {
         <DropdownMenuLabel className="flex flex-col gap-0.5">
           <span className="truncate text-sm font-semibold">{name || "Sem nome"}</span>
           <span className="truncate text-xs font-normal text-muted-foreground">{email}</span>
+          {organization && <span className="truncate text-xs">{organization.name}</span>}
         </DropdownMenuLabel>
+        {memberships.length > 1 &&
+          memberships.map((office) => (
+            <DropdownMenuItem
+              key={office.organization_id}
+              disabled={office.organization_id === organization?.id}
+              onSelect={async () => {
+                try {
+                  await switchOffice({ data: office.organization_id });
+                  window.location.replace("/painel");
+                } catch {
+                  toast.error("Não foi possível abrir o escritório.");
+                }
+              }}
+            >
+              {office.organization_id === organization?.id ? "Atual · " : "Abrir · "}
+              {office.name}
+            </DropdownMenuItem>
+          ))}
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild>
           <Link to="/painel" className="flex items-center gap-2">
@@ -69,12 +94,14 @@ export function UserMenu({ compact = false }: { compact?: boolean }) {
             Meu perfil
           </Link>
         </DropdownMenuItem>
-        <DropdownMenuItem asChild>
-          <Link to="/configuracoes/escritorio" className="flex items-center gap-2">
-            <Settings className="h-4 w-4" />
-            Configurações
-          </Link>
-        </DropdownMenuItem>
+        {hasOrgPermission("members.manage") && (
+          <DropdownMenuItem asChild>
+            <Link to="/configuracoes/escritorio" className="flex items-center gap-2">
+              <Settings className="h-4 w-4" />
+              Dados do escritório
+            </Link>
+          </DropdownMenuItem>
+        )}
         <DropdownMenuItem asChild>
           <Link to="/ajuda/permissoes" className="flex items-center gap-2">
             <HelpCircle className="h-4 w-4" />

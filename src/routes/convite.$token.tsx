@@ -2,17 +2,15 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { peekOrgInvitation, acceptOrgInvitation, createInvitedUser } from "@/lib/org-team.functions";
+import {
+  peekOrgInvitation,
+  acceptOrgInvitation,
+  createInvitedUser,
+} from "@/lib/org-team.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { Loader2 } from "lucide-react";
@@ -28,6 +26,7 @@ export const Route = createFileRoute("/convite/$token")({
           "Aceite seu convite para participar do escritório no JurisMind AI e colaborar nos casos.",
       },
       { name: "robots", content: "noindex" },
+      { name: "referrer", content: "no-referrer" },
       { property: "og:title", content: "Convite para o escritório — JurisMind AI" },
       {
         property: "og:description",
@@ -53,6 +52,7 @@ function InvitePage() {
     queryFn: () => peekFn({ data: { token } }),
   });
 
+  const [verify, setVerify] = useState(false);
   const [busy, setBusy] = useState(false);
   const [fullName, setFullName] = useState("");
   const [password, setPassword] = useState("");
@@ -69,7 +69,7 @@ function InvitePage() {
       await acceptFn({ data: { token } });
       sessionStorage.removeItem("pending_invite_token");
       toast.success("Convite aceito! Bem-vindo(a) ao escritório.");
-      navigate({ to: "/painel" });
+      window.location.replace("/painel");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Falha ao aceitar o convite");
     } finally {
@@ -82,16 +82,18 @@ function InvitePage() {
     if (!inv || inv.status !== "pending") return;
     setBusy(true);
     try {
-      const created = await createInvitedUserFn({ data: { token, full_name: fullName, password } });
-      const { error } = await supabase.auth.signInWithPassword({
-        email: created.email,
-        password,
+      if (!verify) {
+        await createInvitedUserFn({ data: { token, full_name: fullName, password } });
+        setVerify(true);
+      }
+      const { error } = await supabase.auth.resend({
+        type: "signup",
+        email: inv.email,
+        options: { emailRedirectTo: window.location.href },
       });
-      if (error) throw error;
-      await acceptFn({ data: { token } });
-      sessionStorage.removeItem("pending_invite_token");
-      toast.success("Conta criada e convite aceito.");
-      navigate({ to: "/painel", replace: true });
+      if (error)
+        throw new Error("Não foi possível enviar a confirmação. Tente reenviar em instantes.");
+      toast.success("Confirme seu e-mail e volte ao convite.");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Não foi possível criar a conta");
     } finally {
@@ -150,26 +152,53 @@ function InvitePage() {
               {!user ? (
                 <div className="space-y-4">
                   <p className="text-ui text-muted-foreground">
-                    Crie sua conta autorizada com o e-mail <strong>{inv.email}</strong> ou entre se já possuir uma.
+                    Crie sua conta autorizada com o e-mail <strong>{inv.email}</strong> ou entre se
+                    já possuir uma.
                   </p>
                   <form className="space-y-3" onSubmit={createAccount}>
-                    <div className="space-y-2">
-                      <Label htmlFor="invite-name">Nome completo</Label>
-                      <Input id="invite-name" value={fullName} onChange={(e) => setFullName(e.target.value)} minLength={2} maxLength={160} required />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="invite-password">Crie sua senha</Label>
-                      <Input id="invite-password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} minLength={8} maxLength={128} required />
-                    </div>
+                    {verify ? (
+                      <p role="status">
+                        Abra a confirmação no seu e-mail. Depois volte a este link e entre com sua
+                        senha para aceitar o convite.
+                      </p>
+                    ) : (
+                      <>
+                        <div className="space-y-2">
+                          <Label htmlFor="invite-name">Nome completo</Label>
+                          <Input
+                            id="invite-name"
+                            value={fullName}
+                            onChange={(e) => setFullName(e.target.value)}
+                            minLength={2}
+                            maxLength={160}
+                            required
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="invite-password">Crie sua senha</Label>
+                          <Input
+                            id="invite-password"
+                            type="password"
+                            value={password}
+                            onChange={(e) => setPassword(e.target.value)}
+                            minLength={8}
+                            maxLength={128}
+                            required
+                          />
+                        </div>
+                      </>
+                    )}
                     <Button className="w-full" type="submit" disabled={busy}>
                       {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                      Criar conta e aceitar convite
+                      {verify ? "Reenviar confirmação" : "Criar conta e confirmar e-mail"}
                     </Button>
                   </form>
                   <Button
                     className="w-full"
                     variant="outline"
-                    onClick={() => navigate({ to: "/entrar", search: { redirect: `/convite/${token}` } })}
+                    onClick={() =>
+                      navigate({ to: "/entrar", search: { redirect: `/convite/${token}` } })
+                    }
                   >
                     Já tenho conta
                   </Button>

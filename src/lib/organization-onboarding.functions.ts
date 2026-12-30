@@ -15,7 +15,7 @@ export type MyOrganization = {
 
 /**
  * Organizações do usuário autenticado (memberships ativas).
- * A organização ativa é a membership mais antiga — mesma regra do servidor.
+ * A seleção é restrita aos vínculos ativos.
  */
 export const listMyOrganizations = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -25,7 +25,8 @@ export const listMyOrganizations = createServerFn({ method: "GET" })
       .select("organization_id, role, created_at")
       .eq("user_id", context.userId)
       .eq("status", "active")
-      .order("created_at", { ascending: true });
+      .order("created_at", { ascending: true })
+      .order("organization_id");
     if (error) throw error;
     const rows = data ?? [];
     if (rows.length === 0) return [];
@@ -40,7 +41,9 @@ export const listMyOrganizations = createServerFn({ method: "GET" })
     if (orgErr) throw orgErr;
     const byId = new Map((orgs ?? []).map((o) => [o.id, o] as const));
 
-    return rows.flatMap((r, index) => {
+    const { currentOffice } = await import("./office-choice.server");
+    const selected = currentOffice(rows, context.userId);
+    return rows.flatMap((r) => {
       const org = byId.get(r.organization_id);
       if (!org) return [];
       const role = r.role as OrgRole;
@@ -52,7 +55,7 @@ export const listMyOrganizations = createServerFn({ method: "GET" })
           trial_ends_at: org.trial_ends_at,
           role,
           role_label: ORG_ROLE_LABELS[role] ?? role,
-          is_active: index === 0,
+          is_active: selected?.organization_id === r.organization_id,
         },
       ];
     });
@@ -107,14 +110,13 @@ export const createOrganization = createServerFn({ method: "POST" })
       .single();
     if (orgErr) throw orgErr;
 
-    const { error: memberErr } = await context.supabase
-      .from("organization_memberships")
-      .insert({
-        organization_id: org.id,
-        user_id: context.userId,
-        role: "owner",
-        status: "active",
-      });
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error: memberErr } = await supabaseAdmin.from("organization_memberships").insert({
+      organization_id: org.id,
+      user_id: context.userId,
+      role: "owner",
+      status: "active",
+    });
     if (memberErr) {
       // Sem membership a organização fica órfã e inacessível: remove.
       await context.supabase.from("organizations").delete().eq("id", org.id);

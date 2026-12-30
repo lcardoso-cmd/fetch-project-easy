@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import {
@@ -46,13 +47,19 @@ export const getMyAccess = createServerFn({ method: "GET" })
       .select("organization_id, role, created_at, organizations(id, name, status, trial_ends_at)")
       .eq("user_id", userId)
       .eq("status", "active")
-      .order("created_at", { ascending: true });
+      .order("created_at", { ascending: true })
+      .order("organization_id");
     if (mErr) throw new Error(mErr.message);
 
     const rows = (memberships ?? []) as Array<{
       organization_id: string;
       role: OrgRole;
-      organizations: { id: string; name: string; status: string; trial_ends_at: string | null } | null;
+      organizations: {
+        id: string;
+        name: string;
+        status: string;
+        trial_ends_at: string | null;
+      } | null;
     }>;
 
     // Papéis internos da B2B (tabela dedicada) + ponte com capacidades legadas.
@@ -69,7 +76,8 @@ export const getMyAccess = createServerFn({ method: "GET" })
     }
     if (platformRoles.has("super_admin")) platformRoles.add("platform_admin");
 
-    const active = rows[0] ?? null;
+    const { currentOffice } = await import("./office-choice.server");
+    const active = currentOffice(rows, userId);
     if (!active) {
       return {
         user_id: userId,
@@ -91,10 +99,12 @@ export const getMyAccess = createServerFn({ method: "GET" })
       supabase.rpc("org_operational_state", { _organization_id: active.organization_id }),
     ]);
 
-    const overrides = ((overridesRes.data ?? []) as Array<{
-      permission: OrgPermission;
-      granted: boolean;
-    }>).map((o) => ({ permission: o.permission, granted: o.granted }));
+    const overrides = (
+      (overridesRes.data ?? []) as Array<{
+        permission: OrgPermission;
+        granted: boolean;
+      }>
+    ).map((o) => ({ permission: o.permission, granted: o.granted }));
 
     return {
       user_id: userId,
@@ -115,4 +125,21 @@ export const getMyAccess = createServerFn({ method: "GET" })
         role: r.role,
       })),
     };
+  });
+
+export const selectOffice = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.string().uuid().parse(input))
+  .handler(async ({ data, context }) => {
+    const { data: member, error } = await context.supabase
+      .from("organization_memberships")
+      .select("organization_id")
+      .eq("user_id", context.userId)
+      .eq("organization_id", data)
+      .eq("status", "active")
+      .maybeSingle();
+    if (error || !member) throw new Error("Escritório indisponível para esta conta.");
+    const { rememberOffice } = await import("./office-choice.server");
+    rememberOffice(context.userId, member.organization_id);
+    return { ok: true };
   });

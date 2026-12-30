@@ -1,17 +1,12 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { PageHeader } from "@/components/page-header";
+import { Outlet, useLocation, createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Loader2,
   UserCog,
@@ -45,7 +40,10 @@ export const Route = createFileRoute("/_authenticated/configuracoes")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
-  component: SettingsPage,
+  component: function OfficeLayout() {
+    const { pathname } = useLocation();
+    return pathname.replace(/\/+$/, "") === "/configuracoes" ? <SettingsPage /> : <Outlet />;
+  },
 });
 
 function SettingsPage() {
@@ -62,8 +60,7 @@ function SettingsPage() {
   const isAdmin = adminInfo?.isAdmin ?? false;
 
   const canViewTeam = hasOrgPermission("members.view");
-  const canViewUsage =
-    hasOrgPermission("usage.view_self") || hasOrgPermission("usage.view_organization");
+  const canViewUsage = hasOrgPermission("usage.view_organization");
 
   const [fullName, setFullName] = useState("");
   const [oabNumber, setOabNumber] = useState("");
@@ -94,15 +91,11 @@ function SettingsPage() {
   });
 
   return (
-    <div className="max-w-3xl space-y-6">
-      <div>
-        <h1 className="font-heading text-xl font-medium tracking-tight">Configurações</h1>
-        <p className="mt-1 text-ui text-muted-foreground">
-          Perfil profissional e administração do escritório
-          {roleLabel ? ` · seu papel: ${roleLabel}` : ""}.
-        </p>
-      </div>
-
+    <div className="mx-auto max-w-4xl space-y-6">
+      <PageHeader
+        title="Meu perfil"
+        subtitle={roleLabel ? "Função no escritório · " + roleLabel : "Dados profissionais"}
+      />
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-lg">
@@ -145,11 +138,7 @@ function SettingsPage() {
             </div>
           </div>
           <div className="flex justify-end">
-            <Button
-              size="sm"
-              onClick={() => profileMut.mutate()}
-              disabled={profileMut.isPending}
-            >
+            <Button size="sm" onClick={() => profileMut.mutate()} disabled={profileMut.isPending}>
               {profileMut.isPending && <Loader2 className="mr-1 h-3 w-3 animate-spin" />}
               Salvar perfil
             </Button>
@@ -160,22 +149,28 @@ function SettingsPage() {
       {canViewTeam && (
         <SettingsLinkCard
           icon={<Users className="h-5 w-5" />}
-          title="Equipe e permissões"
-          description="Convide integrantes, defina papéis do escritório e ajuste permissões individuais."
+          title="Equipe e acessos"
+          description={
+            hasOrgPermission("members.invite")
+              ? "Convide advogados e defina o acesso aos casos."
+              : "Consulte os integrantes do escritório."
+          }
           to="/configuracoes/equipe"
           label="Abrir equipe e permissões"
         />
       )}
 
-      <SettingsLinkCard
-        icon={<Building2 className="h-5 w-5" />}
-        title="Identidade do escritório"
-        description="Logo, razão social, CNPJ/CPF e endereço usados no cabeçalho dos documentos exportados."
-        to="/configuracoes/escritorio"
-        label="Abrir identidade do escritório"
-      />
+      {hasOrgPermission("members.manage") && (
+        <SettingsLinkCard
+          icon={<Building2 className="h-5 w-5" />}
+          title="Identidade do escritório"
+          description="Logo, razão social, CNPJ/CPF e endereço usados no cabeçalho dos documentos exportados."
+          to="/configuracoes/escritorio"
+          label="Abrir identidade do escritório"
+        />
+      )}
 
-      {isAdmin && (
+      {isAdmin && hasOrgPermission("integrations.manage") && (
         <SettingsLinkCard
           icon={<KeyRound className="h-5 w-5" />}
           title="Credenciais OAuth"

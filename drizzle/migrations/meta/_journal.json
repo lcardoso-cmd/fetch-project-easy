@@ -29,6 +29,13 @@
       "when": 1798598111876,
       "tag": "0003_asaas_billing",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798599200000,
+      "tag": "0004_office_access",
+      "breakpoints": true
     }
   ]
 }

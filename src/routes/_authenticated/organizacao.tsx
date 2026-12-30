@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { Outlet, useLocation, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -16,7 +16,10 @@ import {
 } from "@/lib/organization-onboarding.functions";
 
 export const Route = createFileRoute("/_authenticated/organizacao")({
-  component: OrganizationPage,
+  component: function OfficeLayout() {
+    const { pathname } = useLocation();
+    return pathname.replace(/\/+$/, "") === "/organizacao" ? <OrganizationPage /> : <Outlet />;
+  },
   head: () => ({
     meta: [
       { title: "Minha organização | JurisMind AI" },
@@ -71,7 +74,7 @@ function OrganizationPage() {
         res.created ? "Organização criada com avaliação de 30 dias." : "Você já possui organização.",
       );
       await qc.invalidateQueries();
-      void navigate({ to: "/comercial" });
+      void navigate({ to: "/configuracoes/equipe" });
     },
     onError: (err) =>
       toast.error("Não foi possível criar a organização", {

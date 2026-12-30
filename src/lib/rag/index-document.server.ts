@@ -832,7 +832,7 @@ export async function indexDocumentCore(params: IndexDocumentParams): Promise<In
         ? "ocr_processing"
         : "extracting"
       : pendingImagePages.length > 0
-        ? `partial: ${textPagesRead} página(s) lidas como texto · ${pendingImagePages.length} página(s) são imagem e podem ser lidas sob pedido.`
+        ? `partial: ${textPagesRead} página(s) lidas como texto · ${pendingImagePages.length} página(s) sem texto suficiente na extração. Leitura por imagem disponível sob demanda.`
         : ocrSkippedPages.length > 0
           ? `partial: ${ocrSkippedPages.length} página(s) de imagem sem OCR (arquivo grande). Divida o arquivo em partes para ler as imagens.`
           : partialOcr

@@ -13,8 +13,7 @@ type RpcClient = {
 
 /**
  * Resolve a organização ativa do usuário autenticado.
- * O MVP usa a membership ativa mais antiga; o cliente NUNCA envia
- * `organization_id` — o servidor sempre resolve pelo `auth.uid()`.
+ * A preferência de escritório só vale entre vínculos ativos do usuário.
  */
 export async function resolveActiveOrganizationId(
   supabase: unknown,
@@ -27,13 +26,14 @@ export async function resolveActiveOrganizationId(
     .eq("user_id", userId)
     .eq("status", "active")
     .order("created_at", { ascending: true })
-    .limit(1)
-    .maybeSingle();
+    .order("organization_id");
   if (error) throw new Error(error.message);
-  if (!data) {
+  const { currentOffice } = await import("./office-choice.server");
+  const selected = currentOffice(data ?? [], userId);
+  if (!selected) {
     throw new Error("NO_ORGANIZATION");
   }
-  return (data as { organization_id: string }).organization_id;
+  return selected.organization_id;
 }
 
 /**
@@ -43,10 +43,7 @@ export async function resolveActiveOrganizationId(
 export const requireOrg = createMiddleware({ type: "function" })
   .middleware([requireSupabaseAuth])
   .server(async ({ next, context }) => {
-    const organizationId = await resolveActiveOrganizationId(
-      context.supabase,
-      context.userId,
-    );
+    const organizationId = await resolveActiveOrganizationId(context.supabase, context.userId);
     return next({ context: { organizationId } });
   });
 

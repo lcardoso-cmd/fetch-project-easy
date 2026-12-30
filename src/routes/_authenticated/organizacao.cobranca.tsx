@@ -1,3 +1,4 @@
+import { useAccess } from "@/hooks/use-access";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -46,6 +47,9 @@ export const Route = createFileRoute("/_authenticated/organizacao/cobranca")({
 
 function OrgBillingPage() {
   const qc = useQueryClient();
+  const { hasOrgPermission } = useAccess();
+  const canSubscribe = hasOrgPermission("subscription.manage");
+  const canBill = hasOrgPermission("billing.manage");
   const env = (() => {
     try {
       return getStripeEnvironment();
@@ -133,7 +137,7 @@ function OrgBillingPage() {
         <p role="status">A contratação online está temporariamente indisponível.</p>
       )}
       <PageHeader
-        title="Assinatura e cobrança"
+        title="Plano e cobrança"
         subtitle="Plano do escritório, faturas emitidas, pagamentos e gestão da assinatura."
       />
 
@@ -206,126 +210,12 @@ function OrgBillingPage() {
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader className="flex-row items-center justify-between gap-3 pb-3">
-          <div>
-            <CardTitle className="text-base">Planos disponíveis</CardTitle>
-            <CardDescription>
-              Escolha a periodicidade e contrate com pagamento online.
-            </CardDescription>
-          </div>
-          <div className="flex gap-1 rounded-md border p-1">
-            {(["month", "year"] as BillingInterval[]).map((i) => (
-              <Button
-                key={i}
-                size="sm"
-                variant={interval === i ? "default" : "ghost"}
-                onClick={() => setInterval(i)}
-              >
-                {BILLING_INTERVAL_LABELS[i]}
-              </Button>
-            ))}
-          </div>
-        </CardHeader>
-        <CardContent className="grid gap-3 md:grid-cols-3">
-          {(data?.plans ?? [])
-            .filter((p) => !p.is_trial_default)
-            .map((p) => {
-              const cents = interval === "year" ? p.yearly_price_cents : p.monthly_price_cents;
-              const isCurrent = sub?.plan_id === p.id;
-              return (
-                <div key={p.id} className="rounded-lg border p-4">
-                  <p className="font-medium">{p.name}</p>
-                  <p className="mt-1 text-2xl font-semibold tabular-nums">
-                    {cents == null ? "—" : formatMoneyCents(cents, p.currency)}
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    por {interval === "year" ? "ano" : "mês"}
-                  </p>
-                  <Button
-                    className="mt-3 w-full"
-                    size="sm"
-                    disabled={
-                      !p.purchasable ||
-                      !cents ||
-                      cents < 0 ||
-                      checkout.isPending ||
-                      isCurrent ||
-                      (data?.checkoutMode === "stripe" && !env)
-                    }
-                    onClick={() => checkout.mutate(p.code)}
-                  >
-                    {isCurrent
-                      ? "Plano atual"
-                      : !p.purchasable || cents == null
-                        ? "Falar com o comercial"
-                        : "Contratar"}
-                  </Button>
-                </div>
-              );
-            })}
-          {(data?.plans ?? []).length === 0 && !isLoading && (
-            <p className="text-sm text-muted-foreground">Nenhum plano publicado.</p>
-          )}
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="text-base">Gestão da assinatura</CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-wrap gap-2">
-          {sub?.provider === "asaas" && (
-            <>
-              <p>Interromper a renovação preserva o período pago e as cobranças já emitidas.</p>
-              {!sub.cancel_at_period_end && (
-                <Button
-                  variant="outline"
-                  disabled={cancel.isPending}
-                  onClick={() => {
-                    if (
-                      window.confirm(
-                        "Interromper as próximas renovações no Asaas? As faturas já emitidas serão mantidas.",
-                      )
-                    )
-                      cancel.mutate(true);
-                  }}
-                >
-                  Interromper renovação
-                </Button>
-              )}
-            </>
-          )}
-          {sub?.provider !== "asaas" && (
-            <>
-              <Button variant="outline" onClick={() => portal.mutate()} disabled={portal.isPending}>
-                Abrir portal de cobrança
-              </Button>
-              {sub && !sub.cancel_at_period_end && (
-                <Button
-                  variant="outline"
-                  onClick={() => cancel.mutate(true)}
-                  disabled={cancel.isPending}
-                >
-                  Cancelar ao fim do ciclo
-                </Button>
-              )}
-              {sub?.cancel_at_period_end && (
-                <Button onClick={() => cancel.mutate(false)} disabled={cancel.isPending}>
-                  Retomar renovação
-                </Button>
-              )}
-            </>
-          )}
-        </CardContent>
-      </Card>
-
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-4 2xl:grid-cols-2">
         <Card>
           <CardHeader className="pb-3">
             <CardTitle className="text-base">Faturas</CardTitle>
           </CardHeader>
-          <CardContent className="p-0">
+          <CardContent className="overflow-x-auto p-0 sm:p-0">
             <table className="w-full text-sm">
               <thead className="bg-muted/50 text-xs uppercase text-muted-foreground">
                 <tr>
@@ -370,7 +260,7 @@ function OrgBillingPage() {
           <CardHeader className="pb-3">
             <CardTitle className="text-base">Pagamentos</CardTitle>
           </CardHeader>
-          <CardContent className="p-0">
+          <CardContent className="overflow-x-auto p-0 sm:p-0">
             <table className="w-full text-sm">
               <thead className="bg-muted/50 text-xs uppercase text-muted-foreground">
                 <tr>
@@ -401,6 +291,132 @@ function OrgBillingPage() {
           </CardContent>
         </Card>
       </div>
+
+      <Card>
+        <CardHeader className="flex-row flex-wrap items-center justify-between gap-3 pb-3">
+          <div>
+            <CardTitle className="text-base">Planos disponíveis</CardTitle>
+            <CardDescription>
+              Escolha a periodicidade e contrate com pagamento online.
+            </CardDescription>
+          </div>
+          <div className="flex gap-1 rounded-md border p-1">
+            {(["month", "year"] as BillingInterval[]).map((i) => (
+              <Button
+                key={i}
+                size="sm"
+                variant={interval === i ? "default" : "ghost"}
+                onClick={() => setInterval(i)}
+              >
+                {BILLING_INTERVAL_LABELS[i]}
+              </Button>
+            ))}
+          </div>
+        </CardHeader>
+        <CardContent className="grid gap-3 md:grid-cols-3">
+          {(data?.plans ?? [])
+            .filter((p) => !p.is_trial_default)
+            .map((p) => {
+              const cents = interval === "year" ? p.yearly_price_cents : p.monthly_price_cents;
+              const isCurrent = sub?.plan_id === p.id;
+              return (
+                <div key={p.id} className="rounded-lg border p-4">
+                  <p className="font-medium">{p.name}</p>
+                  <p className="mt-1 text-2xl font-semibold tabular-nums">
+                    {cents == null ? "—" : formatMoneyCents(cents, p.currency)}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    por {interval === "year" ? "ano" : "mês"}
+                  </p>
+                  <Button
+                    className="mt-3 w-full"
+                    size="sm"
+                    disabled={
+                      !canSubscribe ||
+                      data?.checkoutMode === "disabled" ||
+                      !p.purchasable ||
+                      !cents ||
+                      cents < 0 ||
+                      checkout.isPending ||
+                      isCurrent ||
+                      (data?.checkoutMode === "stripe" && !env)
+                    }
+                    onClick={() => checkout.mutate(p.code)}
+                  >
+                    {isCurrent
+                      ? "Plano atual"
+                      : !p.purchasable || cents == null
+                        ? "Falar com o comercial"
+                        : "Contratar"}
+                  </Button>
+                </div>
+              );
+            })}
+          {(data?.plans ?? []).length === 0 && !isLoading && (
+            <p className="text-sm text-muted-foreground">Nenhum plano publicado.</p>
+          )}
+        </CardContent>
+      </Card>
+
+      {sub &&
+        ((sub.provider === "asaas" && canSubscribe) ||
+          (sub.provider === "stripe" && (canBill || canSubscribe))) && (
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base">Gestão da assinatura</CardTitle>
+            </CardHeader>
+            <CardContent className="flex flex-wrap gap-2">
+              {sub?.provider === "asaas" && (
+                <>
+                  <p>Interromper a renovação preserva o período pago e as cobranças já emitidas.</p>
+                  {!sub.cancel_at_period_end && (
+                    <Button
+                      variant="outline"
+                      disabled={cancel.isPending}
+                      onClick={() => {
+                        if (
+                          window.confirm(
+                            "Interromper as próximas renovações no Asaas? As faturas já emitidas serão mantidas.",
+                          )
+                        )
+                          cancel.mutate(true);
+                      }}
+                    >
+                      Interromper renovação
+                    </Button>
+                  )}
+                </>
+              )}
+              {sub?.provider !== "asaas" && (
+                <>
+                  {canBill && (
+                    <Button
+                      variant="outline"
+                      onClick={() => portal.mutate()}
+                      disabled={portal.isPending}
+                    >
+                      Abrir portal de cobrança
+                    </Button>
+                  )}
+                  {canSubscribe && sub && !sub.cancel_at_period_end && (
+                    <Button
+                      variant="outline"
+                      onClick={() => cancel.mutate(true)}
+                      disabled={cancel.isPending}
+                    >
+                      Cancelar ao fim do ciclo
+                    </Button>
+                  )}
+                  {canSubscribe && sub?.cancel_at_period_end && (
+                    <Button onClick={() => cancel.mutate(false)} disabled={cancel.isPending}>
+                      Retomar renovação
+                    </Button>
+                  )}
+                </>
+              )}
+            </CardContent>
+          </Card>
+        )}
 
       <Dialog open={Boolean(clientSecret)} onOpenChange={(o) => !o && setClientSecret(null)}>
         <DialogContent className="max-w-2xl">

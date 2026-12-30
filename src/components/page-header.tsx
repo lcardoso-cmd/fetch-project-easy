@@ -16,7 +16,7 @@ export function PageHeader({ title, subtitle, actions, className }: PageHeaderPr
   return (
     <header
       className={cn(
-        "flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-4",
+        "flex flex-col gap-3 border-b border-border pb-5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-4",
         className,
       )}
     >
@@ -25,7 +25,7 @@ export function PageHeader({ title, subtitle, actions, className }: PageHeaderPr
           {title}
         </h1>
         {subtitle ? (
-          <p className="mt-2 text-base prose-measure text-muted-foreground">{subtitle}</p>
+          <p className="mt-1.5 text-sm prose-measure text-muted-foreground">{subtitle}</p>
         ) : null}
       </div>
       {actions ? (
