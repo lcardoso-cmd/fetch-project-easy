@@ -1,3 +1,5 @@
+import { isCompactChat, useChatReading } from "@/hooks/use-chat-reading";
+import { HideKeyboard, ReadingTools } from "./reading-tools";
 import { useChatViewport } from "@/hooks/use-chat-viewport";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
@@ -48,6 +50,8 @@ import { ptBR } from "date-fns/locale";
 import { cn } from "@/lib/utils";
 import {
   AlertCircle,
+  ArrowLeft,
+  History,
   BrainCircuit,
   CalendarIcon,
   ChevronDown,
@@ -522,6 +526,8 @@ export function JurisMindChat({
   onSelectAll,
   onDeselectAll,
   fullscreen = false,
+  onMobileBack,
+  onMobileHistory,
   threadId,
   onThreadCreated,
   initialPrompt,
@@ -534,6 +540,8 @@ export function JurisMindChat({
   onSelectAll: () => void;
   onDeselectAll: () => void;
   fullscreen?: boolean;
+  onMobileBack?: () => void;
+  onMobileHistory: () => void;
   threadId?: string | null;
   onThreadCreated?: (id: string) => void;
   /** Pedido pré-preenchido no campo de mensagem (atalhos do caso). */
@@ -615,6 +623,7 @@ export function JurisMindChat({
   const endRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   useChatViewport(inputRef);
+  const reader = useChatReading(inputRef, threadId);
   const micButtonRef = useRef<HTMLButtonElement>(null);
   const micErrorRef = useRef<HTMLDivElement>(null);
   const [srStatus, setSrStatus] = useState<string>("");
@@ -628,7 +637,7 @@ export function JurisMindChat({
   }, [modelTier]);
 
   useEffect(() => {
-    inputRef.current?.focus();
+    if (!isCompactChat()) inputRef.current?.focus();
   }, []);
 
   // Compose a screen-reader status string from recording/transcription state.
@@ -1140,7 +1149,7 @@ export function JurisMindChat({
           pendingAudioRef.current = { blob, durationMs };
         }
         // Não fecha o AudioContext aqui: o stopRecording já chamou o flush final.
-        setTimeout(() => inputRef.current?.focus(), 30);
+        setTimeout(() => { if (!isCompactChat()) inputRef.current?.focus(); }, 30);
       };
       recorderRef.current = rec;
       rec.start();
@@ -1316,9 +1325,20 @@ export function JurisMindChat({
     void readFilesAsImages(Array.from(files));
   };
 
+  // Em uma resposta longa, ficar no início da leitura. Tokens novos não
+  // devem arrastar o leitor para o fim a cada atualização.
+  const mobileCount = useRef(0);
+  const { positionAnswer } = reader;
   useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
+    const pane = endRef.current?.parentElement;
+    if (!pane) return;
+    if (!isCompactChat()) {
+      endRef.current?.scrollIntoView({ behavior: "smooth" });
+    } else if (mobileCount.current !== messages.length) {
+      positionAnswer(pane);
+    }
+    mobileCount.current = messages.length;
+  }, [messages, positionAnswer]);
 
   const readyDocs = useMemo(
     () => documents.filter((d) => isDocUsable(d.processing_status)),
@@ -1357,6 +1377,7 @@ export function JurisMindChat({
   const send = async (overridePrompt?: string) => {
     const q = (overridePrompt ?? input).trim();
     if ((!q && images.length === 0) || busy) return;
+    reader.read();
     if (!overridePrompt) setInput("");
     const sentImages = images;
     setImages([]);
@@ -1572,7 +1593,7 @@ export function JurisMindChat({
         locallyAdoptedThreadIdRef.current = streamThreadId;
         onThreadCreated?.(streamThreadId);
       }
-      setTimeout(() => inputRef.current?.focus(), 50);
+      setTimeout(() => { if (!isCompactChat()) inputRef.current?.focus(); }, 50);
     }
   };
 
@@ -1821,9 +1842,80 @@ export function JurisMindChat({
     </div>
   );
 
+  const suggestions = !historyLoading && messages.length === 0 && (
+    <div className="jm-suggestions mb-3">
+      <p className="mb-2 text-2xs font-medium uppercase tracking-wide text-muted-foreground">
+        Sugestões
+      </p>
+      <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+        {PRIMARY_ACTIONS.map((qa) => (
+          <button
+            key={qa.label}
+            type="button"
+            disabled={busy}
+            onClick={() => send(qa.prompt)}
+            className="truncate rounded-md border bg-background px-2.5 py-2 text-center text-xs font-medium text-foreground transition-colors hover:bg-muted disabled:opacity-50"
+          >
+            {qa.label}
+          </button>
+        ))}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              disabled={busy}
+              className="inline-flex items-center justify-center gap-1 truncate rounded-md border bg-background px-2.5 py-2 text-center text-xs font-medium text-foreground transition-colors hover:bg-muted disabled:opacity-50"
+            >
+              Mais ações
+              <ChevronDown className="h-3 w-3" />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="w-64">
+            {ACTION_GROUPS.map((group, gi) => (
+              <div key={group.label}>
+                {gi > 0 && <DropdownMenuSeparator />}
+                <DropdownMenuLabel className="text-xs text-muted-foreground">
+                  {group.label}
+                </DropdownMenuLabel>
+                {group.actions.map((qa) => (
+                  <DropdownMenuItem
+                    key={qa.label}
+                    onSelect={(e) => {
+                      e.preventDefault();
+                      send(qa.prompt);
+                    }}
+                  >
+                    {qa.label}
+                  </DropdownMenuItem>
+                ))}
+              </div>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+    </div>
+  );
+
+  const modelPicker = (
+    <Select
+      value={modelTier}
+      onValueChange={(v) => setModelTier(v as ModelTier)}
+    >
+      <SelectTrigger aria-label="Modo de análise" className="h-9 w-[92px] shrink-0 text-xs sm:w-[130px] sm:text-sm">
+        <SelectValue>{MODEL_LABELS[modelTier]}</SelectValue>
+      </SelectTrigger>
+      <SelectContent align="end">
+        <SelectItem value="fast">Rápido · análise objetiva</SelectItem>
+        <SelectItem value="balanced">Balanceado · análise completa</SelectItem>
+        <SelectItem value="max">Máximo · verificação aprofundada</SelectItem>
+      </SelectContent>
+    </Select>
+  );
+
   return (
     <div
       ref={chatRef}
+      data-reader={reader.view}
       className={cn(
         "jm-legal-chat grid h-full min-h-0 grid-cols-1 overflow-hidden bg-background lg:transition-[grid-template-columns] lg:duration-200",
         contextOpen ? "lg:grid-cols-[21rem_minmax(0,1fr)]" : "lg:grid-cols-[0_minmax(0,1fr)]",
@@ -1847,7 +1939,13 @@ export function JurisMindChat({
               </span>
             </div>
           )}
-          <div className="flex shrink-0 items-center gap-2 border-b px-3 py-2.5 sm:px-4 sm:py-3">
+          <div className="jm-reader-stage">
+          <div className="jm-reader-header flex shrink-0 items-center gap-2 border-b px-3 py-2.5 sm:px-4 sm:py-3">
+            {onMobileBack ? (
+              <button type="button" className="jm-reader-icon lg:hidden" onClick={onMobileBack} aria-label="Voltar ao caso"><ArrowLeft size={20} /></button>
+            ) : (
+              <Link to="/assistencias/$caseId" params={{ caseId }} className="jm-reader-icon lg:hidden" aria-label="Voltar ao caso"><ArrowLeft size={20} /></Link>
+            )}
             <Button
               type="button"
               size="icon"
@@ -1859,13 +1957,17 @@ export function JurisMindChat({
             >
               {contextOpen ? <PanelLeftClose className="h-4 w-4" /> : <PanelLeftOpen className="h-4 w-4" />}
             </Button>
-            <BrainCircuit className="h-5 w-5 shrink-0 text-primary" />
+            <BrainCircuit className="hidden h-5 w-5 shrink-0 text-primary lg:block" />
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-semibold sm:text-base">JurisMind AI</p>
+              <p className="hidden truncate text-sm font-semibold sm:text-base lg:block">JurisMind AI</p>
+              <p className="truncate text-[15px] font-semibold lg:hidden" title={caseInfo.title}>{caseInfo.title}</p>
               <p className="truncate text-2xs text-muted-foreground sm:text-xs">
-                {selectedDocIds.size > 0
-                  ? `${selectedDocIds.size} de ${readyDocs.length} ${selectedDocIds.size === 1 ? "selecionado" : "selecionados"}`
-                  : `${readyDocs.length} ${readyDocs.length === 1 ? "documento" : "documentos"} no caso`}
+                <span className="sm:hidden">{selectedDocIds.size} de {readyDocs.length} docs.</span>
+                <span className="hidden sm:inline">
+                  {selectedDocIds.size > 0
+                    ? `${selectedDocIds.size} de ${readyDocs.length} ${selectedDocIds.size === 1 ? "selecionado" : "selecionados"}`
+                    : `${readyDocs.length} ${readyDocs.length === 1 ? "documento" : "documentos"} no caso`}
+                </span>
               </p>
             </div>
             <Sheet>
@@ -1874,7 +1976,7 @@ export function JurisMindChat({
                   type="button"
                   size="icon"
                   variant="outline"
-                  className="h-9 w-9 shrink-0 lg:hidden"
+                  className="jm-reader-icon h-9 w-9 shrink-0 lg:hidden"
                   aria-label="Ver documentos e detalhes do caso"
                   title="Documentos e detalhes"
                 >
@@ -1888,21 +1990,18 @@ export function JurisMindChat({
                 {sidebarInner}
               </SheetContent>
             </Sheet>
-            <Select
-              value={modelTier}
-              onValueChange={(v) => setModelTier(v as ModelTier)}
-            >
-              <SelectTrigger className="h-9 w-[92px] shrink-0 text-xs sm:w-[130px] sm:text-sm">
-                <SelectValue>{MODEL_LABELS[modelTier]}</SelectValue>
-              </SelectTrigger>
-              <SelectContent align="end">
-                <SelectItem value="fast">Rápido · análise objetiva</SelectItem>
-                <SelectItem value="balanced">Balanceado · análise completa</SelectItem>
-                <SelectItem value="max">Máximo · verificação aprofundada</SelectItem>
-              </SelectContent>
-            </Select>
+            <button type="button" aria-label="Conversas do caso" onClick={onMobileHistory} className="jm-reader-icon lg:hidden">
+              <History size={20} />
+            </button>
+            {onMobileBack && (
+              <Link to="/assistencias/$caseId/chat" params={{caseId}} search={threadId ? { thread: threadId } : {}}
+                onClick={onMobileBack} className="jm-reader-icon lg:hidden" aria-label="Abrir em tela inteira">
+                <Maximize2 size={18} />
+              </Link>
+            )}
+            <div className="hidden lg:block">{modelPicker}</div>
             {!fullscreen && (
-              <Button asChild variant="ghost" size="icon" className="hidden shrink-0 sm:inline-flex" title="Abrir em tela cheia">
+              <Button asChild variant="ghost" size="icon" className="hidden shrink-0 lg:inline-flex" title="Abrir em tela cheia">
                 <Link to="/assistencias/$caseId/chat" params={{ caseId }}>
                   <Maximize2 className="h-4 w-4" />
                 </Link>
@@ -1911,7 +2010,10 @@ export function JurisMindChat({
 
           </div>
 
-          <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-6 sm:px-6 lg:px-10">
+          <div className="jm-transcript min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-6 sm:px-6 lg:px-10"
+            tabIndex={0} role="region" aria-label="Mensagens da conversa" onScroll={reader.scroll}
+            onClick={(event) => { if (messages.length && !recording && !transcribing) reader.tap(event); }}
+            onKeyDown={(event) => { if (event.key === "Escape") reader.show(); }}>
             {historyLoading ? (
               <div className="flex h-full items-center justify-center" role="status">
                 <div className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -1920,7 +2022,7 @@ export function JurisMindChat({
                 </div>
               </div>
             ) : messages.length === 0 ? (
-              <div className="mx-auto flex h-full w-full max-w-3xl flex-col justify-center gap-5 py-8">
+              <div className="jm-chat-empty mx-auto flex h-full w-full max-w-3xl flex-col justify-center gap-5 py-8">
                 <div className="rounded-lg border border-primary/20 bg-primary/5 p-5 sm:p-6">
                   <div className="flex items-start gap-4">
                     <JurisMindMark size={44} context={JURISMIND_CONTEXT.chat} className="shrink-0" />
@@ -1934,11 +2036,13 @@ export function JurisMindChat({
                   </div>
                 </div>
                 <p className="text-center text-sm text-muted-foreground">Escolha uma sugestão abaixo ou descreva o que precisa.</p>
+                <div className="lg:hidden">{suggestions}</div>
               </div>
             ) : (
               messages.map((m, i) => (
                 <div
                   key={m.id ?? i}
+                  data-last-answer={i === messages.length - 1 && m.role === "assistant" ? "" : undefined}
                   className={cn(
                     "flex",
                     m.role === "user" ? "justify-end" : "justify-start",
@@ -1946,7 +2050,8 @@ export function JurisMindChat({
                 >
                   <div
                     className={cn(
-                      "w-full max-w-3xl rounded-lg px-4 py-3 text-sm leading-relaxed",
+                      "w-full min-w-0 max-w-3xl rounded-lg px-4 py-3 text-sm leading-relaxed",
+                      m.role === "assistant" && "jm-answer",
                       m.role === "user"
                         ? "bg-primary text-primary-foreground whitespace-pre-wrap"
                         : "bg-muted text-foreground",
@@ -2076,6 +2181,9 @@ export function JurisMindChat({
             <div ref={endRef} />
           </div>
 
+          <ReadingTools reader={reader} busy={busy} stop={stopStreaming}
+            draft={Boolean(input.trim() || images.length || pendingAudioRef.current)}>{modelPicker}</ReadingTools>
+          </div>
           <MaterialsSection
             messages={messages}
             onReuse={(label, content) => {
@@ -2095,60 +2203,7 @@ export function JurisMindChat({
           <div className="jm-reply-region shrink-0 border-t bg-card px-4 py-4 sm:px-6 lg:px-10">
             <div className="mx-auto max-w-3xl">
 
-            {!historyLoading && messages.length === 0 && (
-              <div className="jm-suggestions mb-3">
-                <p className="mb-2 text-2xs font-medium uppercase tracking-wide text-muted-foreground">
-                  Sugestões
-                </p>
-                <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
-                  {PRIMARY_ACTIONS.map((qa) => (
-                    <button
-                      key={qa.label}
-                      type="button"
-                      disabled={busy}
-                      onClick={() => send(qa.prompt)}
-                      className="truncate rounded-md border bg-background px-2.5 py-2 text-center text-xs font-medium text-foreground transition-colors hover:bg-muted disabled:opacity-50"
-                    >
-                      {qa.label}
-                    </button>
-                  ))}
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <button
-                        type="button"
-                        disabled={busy}
-                        className="inline-flex items-center justify-center gap-1 truncate rounded-md border bg-background px-2.5 py-2 text-center text-xs font-medium text-foreground transition-colors hover:bg-muted disabled:opacity-50"
-                      >
-                        Mais ações
-                        <ChevronDown className="h-3 w-3" />
-                      </button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="start" className="w-64">
-                      {ACTION_GROUPS.map((group, gi) => (
-                        <div key={group.label}>
-                          {gi > 0 && <DropdownMenuSeparator />}
-                          <DropdownMenuLabel className="text-xs text-muted-foreground">
-                            {group.label}
-                          </DropdownMenuLabel>
-                          {group.actions.map((qa) => (
-                            <DropdownMenuItem
-                              key={qa.label}
-                              onSelect={(e) => {
-                                e.preventDefault();
-                                send(qa.prompt);
-                              }}
-                            >
-                              {qa.label}
-                            </DropdownMenuItem>
-                          ))}
-                        </div>
-                      ))}
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </div>
-              </div>
-            )}
-
+            <div className="hidden lg:block">{suggestions}</div>
             {images.length > 0 && (
               <div className="mb-2 flex flex-wrap gap-2">
                 {images.map((src, idx) => (
@@ -2280,7 +2335,7 @@ export function JurisMindChat({
                 e.target.value = "";
               }}
             />
-            <div className="flex items-center gap-1.5 pb-2">
+            <div className="jm-write-actions flex items-center gap-1.5 pb-2">
               <Button
                 type="button"
                 size="icon"
@@ -2433,7 +2488,8 @@ export function JurisMindChat({
                   )}
                 </PopoverContent>
               </Popover>
-              <div className="ml-auto text-2xs text-muted-foreground">
+              <HideKeyboard reader={reader} disabled={recording || transcribing} />
+              <div className="ml-auto hidden text-2xs text-muted-foreground lg:block">
                 Enter envia · Shift+Enter quebra
               </div>
             </div>
@@ -2790,7 +2846,7 @@ function MaterialsSection({
   if (artifacts.length === 0) return null;
 
   return (
-    <div className="shrink-0 border-t bg-muted/30">
+    <div className="jm-materials shrink-0 border-t bg-muted/30">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}

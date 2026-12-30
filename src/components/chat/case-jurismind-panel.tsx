@@ -19,6 +19,7 @@ import { JurisMindChat } from "@/components/chat/jurismind-chat";
 import { ThreadList } from "@/components/chat/thread-list";
 import type { DocItem } from "@/components/documents/document-list";
 import { createThread, ensureThread, listThreads } from "@/lib/threads.functions";
+import { isCompactChat } from "@/hooks/use-chat-reading";
 import { cn } from "@/lib/utils";
 import { isDocUsable } from "@/lib/documents/usable";
 
@@ -136,6 +137,7 @@ export function CaseJurisMindPanel({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side="right"
+        onOpenAutoFocus={(event) => { if (isCompactChat()) event.preventDefault(); }}
         className="jm-chat-sheet flex h-dvh w-full max-w-none flex-col gap-0 p-0 sm:w-[80vw] sm:max-w-[1100px] lg:min-w-[720px]"
       >
         {/* ── Cabeçalho fixo ── */}
@@ -237,6 +239,8 @@ export function CaseJurisMindPanel({
           <div className="min-h-0 flex-1 overflow-hidden">
             <JurisMindChat
               fullscreen
+              onMobileHistory={() => setHistoryOpen(true)}
+              onMobileBack={() => onOpenChange(false)}
               caseId={caseId}
               initialPrompt={initialPrompt}
               threadId={effectiveThreadId}

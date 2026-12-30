@@ -192,6 +192,7 @@ function CaseChatFullPage() {
         <div className="min-h-0 flex-1 overflow-hidden">
           <JurisMindChat
             fullscreen
+            onMobileHistory={() => setHistoryOpen(true)}
             caseId={caseId}
             threadId={activeThreadId}
             onThreadCreated={(id) => {

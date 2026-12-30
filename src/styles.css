@@ -721,3 +721,107 @@ table[data-view=records] td a:hover { text-decoration:underline; }
 [data-jm-keyboard=small] .jm-reply-region { max-height:80%; }
 [data-jm-keyboard=small] .jm-composer textarea { height:46px; }
 .jm-chat-dock[data-jm-keyboard] > div { max-height:100%; }
+
+/* O histórico é a única área de rolagem. No celular, as barras ficam sobre as
+   margens da lista e deslizam sem mudar a posição das linhas que estão na tela. */
+.jm-reader-stage { display:contents; }
+@media (width < 64rem) {
+  .jm-shell:has(.jm-case-chat) > div > header,
+  .jm-shell:has(.jm-case-chat) .jm-tabs,
+  .jm-case-chat > :first-child,
+  .jm-chat-sheet > header,
+  .jm-chat-sheet > button.absolute { display:none; }
+  .jm-shell:has(.jm-case-chat) main,
+  .jm-shell:has(.jm-assistant .jm-chat-panel) main { overflow:hidden; }
+  .jm-workspace:has(.jm-case-chat),
+  .jm-workspace:has(.jm-assistant .jm-chat-panel) { height:100%; padding:0; }
+  .jm-case-chat { height:100%; }
+  .jm-chat-sheet { width:100%; max-width:none; border:0; }
+  .jm-assistant:has(.jm-chat-panel) { display:flex; flex-direction:column; gap:0; height:100%; }
+  .jm-assistant:has(.jm-chat-panel) > :first-child { margin:0; padding:6px 14px; border-bottom:1px solid var(--border); }
+  .jm-assistant:has(.jm-chat-panel) > :first-child h1 { display:none; }
+  .jm-assistant:has(.jm-chat-panel) select { width:100%; }
+  .jm-chat-panel { border:0; border-radius:0; flex:1; min-height:0; height:auto; }
+  .jm-shell:has(.jm-chat-panel:is([data-reader=quiet],[data-reader=write])) > div > header,
+  .jm-shell:has(.jm-chat-panel:is([data-reader=quiet],[data-reader=write])) .jm-tabs,
+  .jm-assistant:has(.jm-chat-panel:is([data-reader=quiet],[data-reader=write])) > :first-child { display:none; }
+  .jm-reader-stage {
+    position:relative; display:flex; flex:1; flex-direction:column;
+    isolation:isolate; min-height:0; min-width:0; overflow:hidden; background:var(--card);
+    --reader-top:calc(57px + env(safe-area-inset-top,0px));
+    --reader-bottom:calc(61px + env(safe-area-inset-bottom,0px));
+  }
+  .jm-chat-panel .jm-reader-stage { --reader-top:0px; --reader-bottom:61px; }
+  .jm-reader-stage .jm-transcript {
+    overflow-wrap:anywhere; overscroll-behavior-y:contain;
+    padding:calc(var(--reader-top) + 14px) max(16px,env(safe-area-inset-right,0px)) calc(var(--reader-bottom) + 18px) max(16px,env(safe-area-inset-left,0px));
+    scroll-padding-block:calc(var(--reader-top) + 12px) calc(var(--reader-bottom) + 12px);
+  }
+  .jm-transcript .jm-answer {
+    background:none; border:0; border-radius:0; font-size:1rem; line-height:1.68;
+    padding:0; min-width:0; width:100%; max-width:100%; color:var(--foreground);
+  }
+  .jm-answer .prose { font-size:inherit; line-height:inherit; color:inherit; }
+  .jm-answer .prose :is(p,ul,ol) { margin-block:.75em; }
+  .jm-answer .prose > :first-child { margin-top:0; }
+  .jm-answer .prose table { display:block; width:100%; overflow-x:auto; }
+  .jm-answer .prose :is(th,td) { min-width:7em; vertical-align:top; }
+  .jm-answer .prose pre { max-width:100%; overflow-x:auto; }
+  .jm-chat-empty { height:auto; min-height:100%; padding-block:8px; }
+  .jm-reader-header,.jm-reading-tools {
+    position:absolute; display:flex; align-items:center; z-index:2; inset-inline:0; gap:6px;
+    background:var(--card); color:var(--foreground);
+    padding-inline:max(8px,env(safe-area-inset-left,0px)) max(8px,env(safe-area-inset-right,0px));
+    transition:transform 160ms ease, visibility 0s;
+  }
+  .jm-reader-header { top:0; height:var(--reader-top); padding-block:env(safe-area-inset-top,0px) 0; }
+  .jm-reader-header .jm-reader-icon,.jm-hide-keyboard {
+    display:inline-grid; place-items:center; flex:none; width:44px; height:44px;
+    padding:0; background:none; color:var(--foreground); border:0; box-shadow:none;
+    cursor:pointer; border-radius:8px;
+  }
+  .jm-reader-header .jm-reader-icon svg { width:20px; height:20px; }
+  .jm-reading-tools {
+    height:var(--reader-bottom); bottom:0; border-top:1px solid var(--border);
+    justify-content:space-between; padding-bottom:env(safe-area-inset-bottom,0px);
+    padding-inline:max(14px,env(safe-area-inset-left,0px)) max(14px,env(safe-area-inset-right,0px));
+  }
+  .jm-chat-panel .jm-reading-tools { padding-bottom:0; }
+  .jm-reader-stage .jm-reading-tools [role=combobox] {
+    width:auto; min-width:0; min-height:44px; max-width:48%; border:0; box-shadow:none;
+    padding:0 4px; gap:8px; font-size:14px; font-weight:550;
+  }
+  .jm-ask {
+    display:inline-flex; white-space:nowrap; flex:none; align-items:center; justify-content:center; min-height:44px; gap:9px;
+    padding:0 16px; font-size:15px; font-weight:550; border-radius:12px; cursor:pointer;
+    color:var(--primary-foreground); background:var(--primary);
+  }
+  @media (max-width:359px) {
+    .jm-ask { padding-inline:10px; gap:6px; font-size:14px; }
+    .jm-reader-stage .jm-reading-tools [role=combobox] { gap:3px; }
+  }
+  .jm-ask:disabled,.jm-hide-keyboard:disabled { opacity:.6; }
+  [data-reader=quiet] .jm-reader-header { transform:translateY(-100%); }
+  [data-reader=quiet] .jm-reading-tools { transform:translateY(100%); }
+  [data-reader=quiet] :is(.jm-reader-header,.jm-reading-tools) {
+    visibility:hidden; pointer-events:none; transition:transform 160ms ease,visibility 0s 160ms;
+  }
+  [data-reader=write] :is(.jm-reader-header,.jm-reading-tools,.jm-materials),
+  [data-reader=quiet] .jm-materials, [data-reader]:not([data-reader=write]) .jm-reply-region { display:none; }
+  [data-reader=write] .jm-transcript { padding-block:12px; scroll-padding-block:12px; }
+  [data-reader=write] .jm-reply-region {
+    padding:4px max(12px,env(safe-area-inset-right,0px)) max(8px,env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px));
+    max-height:72%; flex-shrink:0;
+  }
+  [data-reader=write] .jm-write-actions { padding:0; gap:4px; }
+  .jm-write-actions > .jm-button { width:44px; height:44px; }
+  [data-reader=write] .jm-composer { border-radius:12px; padding:4px; }
+  [data-reader=write] .jm-composer textarea { height:54px; padding:3px 6px; }
+  [data-reader=write] .jm-composer > button { border-radius:9px; }
+  [data-jm-keyboard] [data-reader=write] .jm-reply-region { padding-bottom:4px; }
+  .jm-chat-panel[data-reader=write] .jm-reply-region { display:flex; align-items:center; }
+  .jm-chat-panel[data-reader=write] .jm-composer { flex:1; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .jm-reader-stage :is(.jm-reader-header,.jm-reading-tools) { transition:none; }
+}
