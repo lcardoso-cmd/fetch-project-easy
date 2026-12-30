@@ -408,11 +408,12 @@ export const peekOrgInvitation = createServerFn({ method: "GET" })
   .inputValidator((i: unknown) => z.object({ token: z.string().min(10).max(120) }).parse(i))
   .handler(async ({ data }) => {
     const db = await admin();
-    const { data: inv } = await db
+    const { data: inv, error: lookupError } = await db
       .from("organization_invitations")
       .select("email, role, status, expires_at, organization_id")
       .eq("token", data.token)
       .maybeSingle();
+    if (lookupError) throw new Error("Não foi possível consultar o convite.");
     if (!inv) return null;
     const { data: org } = await db
       .from("organizations")

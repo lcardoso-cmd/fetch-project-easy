@@ -44,7 +44,7 @@ function AuthenticatedLayout() {
 }
 
 function Gate({ path }: { path: string }) {
-  const { data: profile, isLoading } = useProfile();
+  const { data: profile, isLoading, isError, refetch } = useProfile();
   const access = useAccess();
   const { signOut } = useAuth();
   const navigate = useNavigate();
@@ -56,6 +56,19 @@ function Gate({ path }: { path: string }) {
       navigate({ to: "/boas-vindas", replace: true });
     }
   }, [profile, isLoading, isOnboarding, navigate]);
+
+  if (isError || access.isError || (!isLoading && !profile)) {
+    return <main className="grid min-h-screen place-items-center p-5">
+      <div role="alert" className="max-w-md space-y-4 rounded-xl border bg-card p-6">
+        <h1 className="text-section-title">Não foi possível carregar seu acesso</h1>
+        <p className="text-sm text-muted-foreground">A consulta do perfil ou do escritório falhou. Tente novamente ou entre com outra conta.</p>
+        <div className="flex flex-wrap gap-2">
+          <Button onClick={() => { void refetch(); void access.refetch(); }}>Tentar novamente</Button>
+          <Button variant="outline" onClick={async () => { await signOut(); window.location.replace("/entrar"); }}>Trocar conta</Button>
+        </div>
+      </div>
+    </main>;
+  }
 
   if (isLoading || access.isLoading || !profile) {
     return (
@@ -92,7 +105,7 @@ function Gate({ path }: { path: string }) {
     return (
       <div className="min-h-screen bg-background">
         <div className="mx-auto max-w-5xl px-4 md:px-6 lg:px-8 py-8">
-          <Outlet />
+          {isOnboarding ? <Outlet /> : <Loader2 className="mx-auto size-6 animate-spin" />}
         </div>
       </div>
     );

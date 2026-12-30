@@ -42,12 +42,17 @@ export const Route = createFileRoute("/convite/$token")({
 function InvitePage() {
   const { token } = Route.useParams();
   const navigate = useNavigate();
-  const { user, isLoading: loading } = useAuth();
+  const { user, signOut, isLoading: loading } = useAuth();
   const peekFn = useServerFn(peekOrgInvitation);
   const acceptFn = useServerFn(acceptOrgInvitation);
   const createInvitedUserFn = useServerFn(createInvitedUser);
 
-  const { data: inv, isLoading } = useQuery({
+  const {
+    data: inv,
+    isLoading,
+    isError,
+    refetch,
+  } = useQuery({
     queryKey: ["org-invitation", token],
     queryFn: () => peekFn({ data: { token } }),
   });
@@ -115,6 +120,11 @@ function InvitePage() {
           {isLoading || loading ? (
             <div className="flex justify-center py-4">
               <Loader2 className="h-5 w-5 animate-spin" />
+            </div>
+          ) : isError ? (
+            <div role="alert" className="space-y-3">
+              <p>Não foi possível consultar o convite.</p>
+              <Button onClick={() => refetch()}>Tentar novamente</Button>
             </div>
           ) : !inv ? (
             <p className="text-ui text-destructive">Convite inválido.</p>
@@ -204,10 +214,30 @@ function InvitePage() {
                   </Button>
                 </div>
               ) : user.email?.toLowerCase() !== inv.email.toLowerCase() ? (
-                <p className="text-ui text-destructive">
-                  Você está logado como <strong>{user.email}</strong>. Saia e entre com{" "}
-                  <strong>{inv.email}</strong> para aceitar este convite.
-                </p>
+                <div className="space-y-3">
+                  <p className="break-words text-sm">
+                    A conta atual é <strong>{user.email}</strong>. Para aceitar, entre com{" "}
+                    <strong>{inv.email}</strong>.
+                  </p>
+                  <Button
+                    className="w-full"
+                    disabled={busy}
+                    onClick={async () => {
+                      setBusy(true);
+                      try {
+                        await signOut();
+                        window.location.replace(
+                          "/entrar?redirect=" + encodeURIComponent("/convite/" + token),
+                        );
+                      } catch {
+                        toast.error("Não foi possível sair da conta atual.");
+                        setBusy(false);
+                      }
+                    }}
+                  >
+                    Trocar conta e voltar ao convite
+                  </Button>
+                </div>
               ) : (
                 <Button className="w-full" onClick={accept} disabled={busy}>
                   {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}

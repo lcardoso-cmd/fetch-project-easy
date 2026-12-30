@@ -1,3 +1,4 @@
+import { partialReadingStatus } from "@/lib/documents/reading-status";
 /**
  * Indexação de um documento para consulta pela IA (RAG), executável tanto por
  * uma chamada direta quanto pelo processador de filas.
@@ -826,13 +827,12 @@ export async function indexDocumentCore(params: IndexDocumentParams): Promise<In
     }
 
     const partialOcr = ocrFailedPages.length > 0;
-    const textPagesRead = Math.max(0, pageCount - pendingImagePages.length);
     const status = incomplete
       ? resumeState.phase === "ocr_processing"
         ? "ocr_processing"
         : "extracting"
       : pendingImagePages.length > 0
-        ? `partial: ${textPagesRead} página(s) lidas como texto · ${pendingImagePages.length} página(s) sem texto suficiente na extração. Leitura por imagem disponível sob demanda.`
+        ? partialReadingStatus(pageCount, pendingImagePages.length)
         : ocrSkippedPages.length > 0
           ? `partial: ${ocrSkippedPages.length} página(s) de imagem sem OCR (arquivo grande). Divida o arquivo em partes para ler as imagens.`
           : partialOcr

@@ -6,8 +6,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Scale, Loader2, ArrowRight } from "lucide-react";
+import { useAccess } from "@/hooks/use-access";
+import { useAuth } from "@/hooks/use-auth";
+import { Building2, Loader2, ArrowRight } from "lucide-react";
 import { toast } from "sonner";
 import { completeOnboarding } from "@/lib/profile.functions";
 import { useProfile } from "@/hooks/use-profile";
@@ -22,7 +23,12 @@ function OnboardingPage() {
   const completeFn = useServerFn(completeOnboarding);
   const { data: profile, isLoading } = useProfile();
 
-  const [fullName, setFullName] = useState("");
+  const { organization, roleLabel } = useAccess();
+  const { user } = useAuth();
+  const [editedName, setEditedName] = useState<string | null>(null);
+  const registered = user?.user_metadata?.full_name;
+  const fullName =
+    editedName ?? (profile?.full_name || (typeof registered === "string" ? registered : ""));
 
   // Se já completou o onboarding, redireciona pro painel.
   useEffect(() => {
@@ -31,19 +37,14 @@ function OnboardingPage() {
     }
   }, [profile?.onboarding_completed, navigate]);
 
-  useEffect(() => {
-    if (profile) setFullName(profile.full_name ?? "");
-  }, [profile]);
-
   const mut = useMutation({
     mutationFn: () =>
       completeFn({
         data: { full_name: fullName.trim() || null },
       }),
-    onSuccess: () => {
+    onSuccess: (updated) => {
       toast.success("Perfil configurado");
-      qc.invalidateQueries({ queryKey: ["profile"] });
-      navigate({ to: "/painel" });
+      qc.setQueryData(["profile", user?.id], updated);
     },
     onError: (e: Error) => toast.error(e.message || "Falha ao salvar"),
   });
@@ -57,57 +58,50 @@ function OnboardingPage() {
   }
 
   return (
-    <div className="mx-auto max-w-2xl space-y-8 py-6">
-      <div className="text-center space-y-2">
-        <Badge variant="secondary" className="mb-2">Boas-vindas ao JurisMind</Badge>
-        <h1 className="text-3xl font-bold font-heading tracking-tight">
-          Vamos preparar seu espaço
-        </h1>
-        <p className="text-muted-foreground">
-          O JurisMind é feito para escritórios de advocacia. Em poucos segundos você já
-          começa a usar peças, propostas, agenda e marketing jurídico.
+    <div className="mx-auto max-w-lg space-y-6 py-8 sm:py-16">
+      <header className="space-y-2">
+        <h1 className="text-page-title">Seu primeiro acesso</h1>
+        <p className="text-sm text-muted-foreground">
+          Confira os dados que identificam você na equipe.
         </p>
-      </div>
-
+      </header>
       <Card>
-        <CardContent className="space-y-4 pt-6">
-          <div className="flex items-start gap-3 rounded-xl border bg-muted/30 p-4">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-accent/10 text-accent">
-              <Scale className="h-5 w-5" />
+        <CardContent className="pt-5">
+          <section className="mb-5 flex items-center gap-4 border-b pb-5">
+            <Building2 className="size-6 shrink-0 text-primary" aria-hidden />
+            <div className="min-w-0">
+              <h2 className="break-words text-lg">{organization?.name ?? "Administração B2B"}</h2>
+              {roleLabel && <p className="text-sm text-muted-foreground">{roleLabel}</p>}
+              <p className="break-all text-sm text-muted-foreground">{user?.email}</p>
             </div>
-            <div>
-              <p className="font-medium">Escritório de advocacia</p>
-              <p className="text-xs text-muted-foreground">
-                Vocabulário, campos e modelos otimizados para a atuação jurídica.
-              </p>
+          </section>
+          <form
+            className="space-y-5"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!mut.isPending) mut.mutate();
+            }}
+          >
+            <div className="space-y-2">
+              <Label htmlFor="full_name">Nome profissional</Label>
+              <Input
+                id="full_name"
+                autoComplete="name"
+                value={fullName}
+                maxLength={160}
+                onChange={(e) => setEditedName(e.target.value)}
+                placeholder="Nome que aparecerá para a equipe"
+              />
             </div>
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="full_name">Seu nome (opcional)</Label>
-            <Input
-              id="full_name"
-              value={fullName}
-              onChange={(e) => setFullName(e.target.value)}
-              maxLength={160}
-              placeholder="Como você quer ser chamado(a)"
-            />
-          </div>
-
-          <div className="flex justify-end pt-2">
-            <Button
-              onClick={() => mut.mutate()}
-              disabled={mut.isPending}
-              size="lg"
-            >
+            <Button type="submit" disabled={mut.isPending} className="w-full">
+              Abrir painel
               {mut.isPending ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                <Loader2 className="size-4 animate-spin" />
               ) : (
-                <ArrowRight className="mr-2 h-4 w-4" />
+                <ArrowRight className="size-4" />
               )}
-              Começar a usar o JurisMind
             </Button>
-          </div>
+          </form>
         </CardContent>
       </Card>
     </div>

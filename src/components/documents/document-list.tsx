@@ -48,6 +48,7 @@ import {
   XCircle,
   Trash2,
 } from "lucide-react";
+import { activityTitle, pendingImages, readingSummary } from "@/lib/documents/reading-status";
 import { isDocUsable } from "@/lib/documents/usable";
 import { baseDocumentName } from "@/lib/documents/naming";
 import { ConfirmActionButton } from "./confirm-action-button";
@@ -117,9 +118,9 @@ function jobDetail(job: IndexJobView | undefined): string | null {
       return `Progresso salvo: ${job.pages_done} de ${job.pages_total ?? "?"} ${action}. Aguardando a próxima execução.${warning}`;
     }
     if (job.queue_position === 1)
-      return `É o próximo da fila. A leitura começa em instantes.${warning}`;
+      return `Primeiro na fila. Aguardando o início da leitura.${warning}`;
     if (job.queue_position && job.queue_position > 1)
-      return `Na fila: há ${job.queue_position - 1} documento(s) sendo lido(s) antes deste.${warning}`;
+      return `Posição na fila · ${job.queue_position}.${warning}`;
     return `Na fila do servidor.${warning}`;
   }
   if (job.status === "paused")
@@ -168,7 +169,7 @@ function ImagePageCatalog({
         ) : (
           <ChevronRight className="mr-1 h-3 w-3" />
         )}
-        {open ? "Ocultar o que há nessas páginas" : `Ver o que há nessas ${count} página(s)`}
+        {open ? "Fechar lista de páginas" : `Ver páginas pendentes (${count})`}
       </Button>
       {open && (
         <div className="mt-1 space-y-1 rounded-md border border-border/60 p-2">
@@ -246,8 +247,7 @@ function StatusCell({
   const canRetry = isError || isEmpty;
   const detail = jobDetail(job);
   const canForce = status !== "ready" && !isPartial && !isEmpty && status !== "cancelled";
-  // Páginas que são só imagem ficam listadas para leitura sob pedido.
-  const imagePages = Number(/(\d+) página\(s\) são imagem/.exec(status)?.[1] ?? 0);
+  const imagePages = pendingImages(status);
 
   const inProgress =
     status !== "ready" &&
@@ -268,7 +268,7 @@ function StatusCell({
       icon: Clock,
       color: "text-muted-foreground",
       label: "Na fila",
-      hint: "O documento foi recebido e está aguardando a vez de ser lido. Isso pode levar alguns minutos em arquivos grandes.",
+      hint: "O documento foi recebido e está aguardando a vez de ser lido. A leitura ainda não começou.",
     },
     pending: {
       icon: Clock,
@@ -340,8 +340,11 @@ function StatusCell({
         ? {
             icon: AlertTriangle,
             color: "text-amber-500",
-            label: "Pronto (parcial)",
-            hint: status.replace(/^partial:\s*/, ""),
+            label: "Leitura parcial",
+            hint: imagePages > 0
+              ? (imagePages === 1 ? "1 página aguarda" : imagePages + " páginas aguardam") +
+                " leitura por imagem. O chat só consulta o conteúdo já extraído."
+              : status.replace(/^partial:\s*/, ""),
           }
         : isResuming(job)
           ? {
@@ -416,12 +419,12 @@ function StatusCell({
           variant="outline"
           className="h-7 text-xs"
           icon={<ScanText className="mr-1 h-3 w-3" />}
-          label={`Ler ${imagePages} página(s) em imagem`}
+          label={`Ler ${imagePages} ${imagePages === 1 ? "página" : "páginas"} por imagem`}
           ariaLabel={`Ler as ${imagePages} páginas em imagem deste documento`}
           loading={readingImages}
           onConfirm={onReadImages}
           title="Ler as páginas em imagem deste documento?"
-          description="Essas páginas não têm texto próprio e precisam ser reconhecidas por imagem, o que é mais lento. O texto já lido continua disponível durante o processo."
+          description="A extração de texto foi insuficiente nessas páginas. A leitura por imagem pode consumir créditos de IA."
           confirmLabel="Ler as páginas em imagem"
         />
       )}
@@ -565,7 +568,7 @@ export function DocumentList({
     setVisionId(id);
     try {
       await forceFn({ data: { document_id: id, force_vision: true } });
-      toast.success("Leitura das páginas em imagem iniciada. O andamento aparece aqui.");
+      toast.success("Leitura por imagem solicitada. Acompanhe a fila aqui.");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : String(e));
     } finally {
@@ -666,11 +669,11 @@ export function DocumentList({
     }
   };
 
-  const readyCount = documents.filter((d) => isDocUsable(d.processing_status)).length;
+  const { complete, partial } = readingSummary(documents);
 
   /** Documento em leitura agora (ou o próximo da fila) fica destacado no topo. */
   const activeDoc =
-    documents.find((d) => jobs.get(d.id)?.status === "running") ??
+    documents.find((d) => jobs.get(d.id)?.status === "running" && !jobs.get(d.id)?.stalled) ??
     documents.find((d) => jobs.get(d.id)?.stalled) ??
     documents.find((d) => jobs.get(d.id)?.status === "queued") ??
     null;
@@ -827,10 +830,10 @@ export function DocumentList({
             <FileText className="h-5 w-5 text-primary" /> Documentos do Caso
           </CardTitle>
           <CardDescription>
-            {documents.length} arquivo(s) — {readyCount} pronto(s) para o chat. Marque os que devem
-            ser usados nas perguntas.
+            Total {documents.length} · Leitura completa {complete} · Leitura parcial {partial}
+            {partial > 0 && <span className="mt-1 block">Em arquivos parciais, o chat só consulta o conteúdo já extraído.</span>}
           </CardDescription>
-          {readyCount > 0 && (
+          {complete + partial > 0 && (
             <div className="mt-2 flex gap-2 text-xs">
               <Button variant="link" size="sm" className="h-auto p-0" onClick={onSelectAll}>
                 Marcar todos
@@ -877,7 +880,7 @@ export function DocumentList({
             {activeDoc && (
               <div className="rounded-lg border border-primary/40 bg-primary/5">
                 <p className="px-3 pt-3 text-xs font-semibold uppercase tracking-wide text-primary sm:px-4">
-                  Em leitura agora
+                  {activityTitle(jobs.get(activeDoc.id))}
                 </p>
                 {renderRow(activeDoc)}
               </div>
@@ -909,8 +912,7 @@ export function DocumentList({
                       <FileText className="h-4 w-4 shrink-0 text-muted-foreground" />
                       <span className="min-w-0 flex-1 truncate text-sm font-medium">{g.name}</span>
                       <span className="shrink-0 text-xs text-muted-foreground">
-                        {g.parts.filter((p) => isDocUsable(p.processing_status)).length}/
-                        {g.parts.length} parte(s) pronta(s)
+                        {readingSummary(g.parts).complete}/{g.parts.length} completas · {readingSummary(g.parts).partial} parciais
                       </span>
                     </button>
                     {expandedGroups.has(g.key) && (

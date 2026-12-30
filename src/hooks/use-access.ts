@@ -49,6 +49,8 @@ export function useAccess() {
 
   return {
     isLoading: query.isLoading,
+    isError: query.isError,
+    refetch: query.refetch,
     organization: access?.organization ?? null,
     memberships: access?.memberships ?? [],
     role,
