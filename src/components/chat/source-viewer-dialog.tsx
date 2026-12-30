@@ -21,12 +21,14 @@ export interface CitationLike {
   snippet?: string;
   location?: string | null;
   is_context?: boolean;
+  source_kind?: string;
   group_key?: string;
   base_filename?: string;
   part_index?: number | null;
   part_count?: number | null;
   page?: number | null;
   page_in_part?: number | null;
+  folio?: number | null;
 }
 
 export function citationPartLabel(c: CitationLike): string | null {
@@ -37,7 +39,7 @@ export function citationPartLabel(c: CitationLike): string | null {
 /** Rótulo curto do trecho: "Parte 2 · p. 143" (ou apenas a localização). */
 export function citationSpotLabel(c: CitationLike): string {
   const part = citationPartLabel(c);
-  const page = c.page != null ? `p. ${c.page}` : c.location;
+  const page = c.folio ? `fl. ${c.folio}` : c.location || (c.page != null ? `p. ${c.page}` : null);
   return [part, page].filter(Boolean).join(" · ") || "trecho";
 }
 
@@ -94,6 +96,9 @@ export function SourceViewerDialog({
           </DialogTitle>
           <DialogDescription>
             {citation ? citationSpotLabel(citation) : null}
+            {citation?.part_index && citation.page_in_part
+              ? ` · Página ${citation.page_in_part} do arquivo`
+              : null}
           </DialogDescription>
         </DialogHeader>
 

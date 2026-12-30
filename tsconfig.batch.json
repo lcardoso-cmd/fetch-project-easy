@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.json",
+  "include": ["src/**/*.ts", "src/**/*.tsx", "scripts/verify-document-batch.ts"],
+  "compilerOptions": { "types": ["node", "vite/client"] }
+}

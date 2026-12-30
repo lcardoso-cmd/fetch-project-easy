@@ -2048,7 +2048,7 @@ export function JurisMindChat({
                       return null;
                     })}
                     {m.citations && m.citations.length > 0 && (
-                      <SourcesBlock citations={m.citations} />
+                      <SourcesBlock citations={m.citations} answer={m.content} />
                     )}
                     {m.steps && m.steps.length > 0 && (
                       <div className="mt-3 space-y-1 border-t border-border/40 pt-2">

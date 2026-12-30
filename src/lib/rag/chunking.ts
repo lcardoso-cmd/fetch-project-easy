@@ -173,6 +173,7 @@ function splitByWords(s: string, max: number): string[] {
 function sameGroup(a: DocBlock, b: DocBlock): boolean {
   return (
     a.kind === b.kind &&
+    (a.page ?? null) === (b.page ?? null) &&
     (a.sectionTitle ?? null) === (b.sectionTitle ?? null) &&
     (a.sheetName ?? null) === (b.sheetName ?? null)
   );
@@ -222,8 +223,10 @@ export function structuredChunk(
       const content = cur.text.trim();
       if (!content) return;
       const hash = contentHash(content);
-      if (seen.has(hash)) return;
-      seen.add(hash);
+      // A mesma cláusula pode ser prova em duas folhas distintas.
+      const key = JSON.stringify([hash, state.meta.page_start, state.meta.sheet_name, state.meta.row_start]);
+      if (seen.has(key)) return;
+      seen.add(key);
       chunks.push({
         content,
         source_kind: group[0]!.kind,

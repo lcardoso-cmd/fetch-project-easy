@@ -1,3 +1,4 @@
+import { parseCitedRefs } from "@/lib/rag/citations";
 import { useMemo, useState } from "react";
 import { FileText } from "lucide-react";
 import {
@@ -37,14 +38,18 @@ export function groupCitations(citations: CitationLike[]): Group[] {
 /** Bloco de fontes: um item por documento, com trechos clicáveis por parte e página. */
 export function SourcesBlock({
   citations,
+  answer,
   defaultOpen = false,
 }: {
   citations: CitationLike[];
+  answer?: string;
   defaultOpen?: boolean;
 }) {
   const [open, setOpen] = useState(defaultOpen);
   const [active, setActive] = useState<CitationLike | null>(null);
-  const groups = useMemo(() => groupCitations(citations), [citations]);
+  const refs = useMemo(() => new Set(parseCitedRefs(answer ?? "")), [answer]);
+  const cited = citations.filter(c => c.ref && refs.has(c.ref.toUpperCase()));
+  const groups = groupCitations(cited.length ? cited : citations);
 
   return (
     <div className="mt-3 border-t border-border/40 pt-2">
@@ -54,7 +59,7 @@ export function SourcesBlock({
         aria-expanded={open}
         className="inline-flex items-center gap-2 rounded-md text-sm font-semibold text-foreground/80 hover:text-foreground"
       >
-        <span>Fontes ({groups.length})</span>
+        <span>{cited.length ? "Fontes citadas" : "Trechos recuperados"} ({cited.length || citations.length})</span>
         <span aria-hidden className="text-primary">{open ? "−" : "+"}</span>
       </button>
 
@@ -77,6 +82,7 @@ export function SourcesBlock({
                   >
                     {c.ref ? `[${c.ref}]` : null}
                     <span className="font-normal text-foreground/80">{citationSpotLabel(c)}</span>
+                    {c.source_kind === "vision" && <span>· OCR</span>}
                     {c.is_context ? (
                       <span className="font-normal text-foreground/50">· contexto</span>
                     ) : null}
