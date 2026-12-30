@@ -96,7 +96,8 @@ function SubscriptionsPage() {
           onChange={(e) => setProvider(e.target.value)}
         >
           <option value="">Todas as origens</option>
-          <option value="stripe">Cobrança online</option>
+          <option value="stripe">Stripe</option>
+          <option value="asaas">Asaas</option>
           <option value="manual">Contrato manual</option>
         </select>
         <div className="flex items-center rounded-md border px-3 text-sm">

@@ -13,7 +13,8 @@ async function processEvent(
 ) {
   const B = await import("@/lib/billing.server");
   const admin = await B.getAdmin();
-  const eventId = event.id ?? `${event.type}:${Date.now()}`;
+  if (!event.id) throw new Error("Evento sem identificação");
+  const eventId = event.id;
 
   // Idempotência: insere primeiro; conflito = evento já processado.
   const claim = await admin
@@ -22,20 +23,48 @@ async function processEvent(
       provider: "stripe",
       environment: env,
       external_event_id: eventId,
-      event_type: event.type,
-      payload: event as unknown as Record<string, unknown>,
-      status: "processing",
+      type: event.type,
+      attempts: 1,
+      status: "received",
     })
     .select("id")
     .maybeSingle();
 
+  let rowId = claim.data?.id;
   if (claim.error) {
-    if (claim.error.code === "23505" || /duplicate|unique/i.test(claim.error.message)) {
-      return { duplicated: true as const };
-    }
-    throw new Error(claim.error.message);
+    if (claim.error.code !== "23505") throw new Error("Registro indisponível");
+    const current = await admin
+      .from("billing_webhook_events")
+      .select("id,status,attempts,processed_at,created_at")
+      .eq("provider", "stripe")
+      .eq("external_event_id", eventId)
+      .eq("environment", env)
+      .single();
+    if (current.error || !current.data) throw new Error("Evento indisponível");
+    const row = current.data;
+    if (["processed", "ignored"].includes(row.status)) return { duplicated: true };
+    if (
+      row.status !== "failed" &&
+      Date.parse(row.processed_at ?? row.created_at) > Date.now() - 120000
+    )
+      throw new Error("Evento em andamento");
+    const retry = await admin
+      .from("billing_webhook_events")
+      .update({
+        status: "received",
+        attempts: row.attempts + 1,
+        error: null,
+        processed_at: new Date().toISOString(),
+      })
+      .eq("id", row.id)
+      .eq("status", row.status)
+      .eq("attempts", row.attempts)
+      .select("id")
+      .single();
+    if (retry.error || !retry.data) throw new Error("Evento em andamento");
+    rowId = row.id;
   }
-  const rowId = (claim.data as { id: string } | null)?.id ?? null;
+  if (!rowId) throw new Error("Evento indisponível");
 
   try {
     const object = event.data?.object;
@@ -64,38 +93,43 @@ async function processEvent(
       case "charge.succeeded":
       case "charge.failed":
       case "charge.refunded":
-        await B.syncPaymentFromProvider(admin, object, env);
+        if (
+          !(await B.syncPaymentFromProvider(
+            admin,
+            {
+              externalPaymentId: object.payment_intent?.id ?? object.payment_intent ?? object.id,
+              customerId: object.customer?.id ?? object.customer,
+              externalInvoiceId: object.invoice?.id ?? object.invoice,
+              amountCents: object.amount_received || object.amount,
+              status: object.refunded
+                ? "refunded"
+                : event.type.endsWith("failed")
+                  ? "failed"
+                  : "succeeded",
+              methodSummary:
+                object.payment_method_details?.type ?? object.payment_method_types?.[0],
+              paidAt: object.created ? new Date(object.created * 1000).toISOString() : undefined,
+            },
+            env,
+          ))
+        )
+          throw new Error("Cliente não conciliado");
         break;
 
-      case "checkout.session.completed": {
-        // Assinaturas: a fonte da verdade é customer.subscription.*, que o Stripe
-        // envia junto. Aqui apenas garantimos o vínculo do cliente do provedor.
-        const customerId =
-          typeof object?.customer === "string" ? object.customer : object?.customer?.id;
-        const organizationId = object?.metadata?.organization_id ?? null;
-        if (customerId && organizationId) {
-          await admin
-            .from("organizations")
-            .update({
-              billing_provider: "stripe",
-              billing_provider_customer_id: customerId,
-              billing_environment: env,
-              updated_at: new Date().toISOString(),
-            })
-            .eq("id", organizationId);
-        }
+      // O vínculo já é gravado no servidor por ensureProviderCustomer.
+      case "checkout.session.completed":
         break;
-      }
 
       default:
         break;
     }
 
     if (rowId) {
-      await admin
+      const result = await admin
         .from("billing_webhook_events")
         .update({ status: "processed", processed_at: new Date().toISOString() })
         .eq("id", rowId);
+      if (result.error) throw new Error("Falha ao registrar processamento");
     }
     return { duplicated: false as const };
   } catch (error) {
@@ -104,7 +138,7 @@ async function processEvent(
         .from("billing_webhook_events")
         .update({
           status: "failed",
-          error_message: error instanceof Error ? error.message : String(error),
+          error: "Falha ao conciliar evento Stripe",
           processed_at: new Date().toISOString(),
         })
         .eq("id", rowId);
@@ -117,7 +151,12 @@ export const Route = createFileRoute("/api/public/payments/webhook")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const rawEnv = new URL(request.url).searchParams.get("env");
+        const params = new URL(request.url).searchParams;
+        if (params.get("provider") === "asaas") {
+          const { webhook } = await import("@/lib/asaas.server");
+          return webhook(request, async () => (await import("@/lib/billing.server")).getAdmin());
+        }
+        const rawEnv = params.get("env");
         if (rawEnv !== "sandbox" && rawEnv !== "live") {
           console.error("[payments-webhook] env inválido:", rawEnv);
           return Response.json({ received: true, ignored: "invalid env" });
@@ -126,11 +165,12 @@ export const Route = createFileRoute("/api/public/payments/webhook")({
         try {
           const { verifyWebhook } = await import("@/lib/stripe.server");
           const event = await verifyWebhook(request, env);
-          const result = await processEvent(event as any, env);
+          const { validateStripeRequest } = await import("@/lib/billing.server");
+          validateStripeRequest(env);
+          const result = await processEvent(event, env);
           return Response.json({ received: true, duplicated: result.duplicated });
-        } catch (error) {
-          console.error("[payments-webhook] erro:", error);
-          return new Response("Webhook error", { status: 400 });
+        } catch {
+          return new Response("Webhook error", { status: 503 });
         }
       },
     },

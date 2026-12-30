@@ -57,7 +57,9 @@ export const getCommercialKpis = createServerFn({ method: "GET" })
     const [orgsRes, subsRes, invoicesRes, usageRes, activeUsersRes] = await Promise.all([
       admin
         .from("organizations")
-        .select("id, status, created_at, trial_ends_at, trial_extension_days, cancelled_at, converted_at"),
+        .select(
+          "id, status, created_at, trial_ends_at, trial_extension_days, cancelled_at, converted_at",
+        ),
       admin
         .from("organization_subscriptions")
         .select("organization_id, status, amount_cents, billing_interval, plan_id, currency"),
@@ -97,8 +99,10 @@ export const getCommercialKpis = createServerFn({ method: "GET" })
     for (const o of orgs) {
       byStatus[o.status] = (byStatus[o.status] ?? 0) + 1;
       if (new Date(o.created_at).getTime() >= now - MONTH_MS) newLast30 += 1;
-      if (o.cancelled_at && new Date(o.cancelled_at).getTime() >= now - MONTH_MS) churnedLast30 += 1;
-      if (o.converted_at && new Date(o.converted_at).getTime() >= now - MONTH_MS) convertedLast30 += 1;
+      if (o.cancelled_at && new Date(o.cancelled_at).getTime() >= now - MONTH_MS)
+        churnedLast30 += 1;
+      if (o.converted_at && new Date(o.converted_at).getTime() >= now - MONTH_MS)
+        convertedLast30 += 1;
       if (o.status === "trial" && o.trial_ends_at) {
         const end =
           new Date(o.trial_ends_at).getTime() + (o.trial_extension_days ?? 0) * 24 * 60 * 60 * 1000;
@@ -214,7 +218,9 @@ export const listOrganizations = createServerFn({ method: "POST" })
       ids.length
         ? admin
             .from("organization_subscriptions")
-            .select("organization_id, status, amount_cents, billing_interval, plans(code, name)")
+            .select(
+              "organization_id, status, amount_cents, billing_interval, plans!organization_subscriptions_plan_id_fkey(code, name)",
+            )
             .in("organization_id", ids)
             .in("status", ["trialing", "active", "past_due", "suspended"])
         : Promise.resolve({ data: [] as any[] }),
@@ -247,9 +253,12 @@ export const listOrganizations = createServerFn({ method: "POST" })
         active_members: memberCount.get(r.id) ?? 0,
       };
     });
-    if (data.plan_code) mapped = mapped.filter((r: { plan_code: string | null }) => r.plan_code === data.plan_code);
+    if (data.plan_code)
+      mapped = mapped.filter((r: { plan_code: string | null }) => r.plan_code === data.plan_code);
     if (data.only_delinquent)
-      mapped = mapped.filter((r: { subscription_status: string | null }) => r.subscription_status === "past_due");
+      mapped = mapped.filter(
+        (r: { subscription_status: string | null }) => r.subscription_status === "past_due",
+      );
 
     return { total: count ?? mapped.length, rows: mapped };
   });
@@ -393,35 +402,35 @@ export const setOrganizationLifecycle = createServerFn({ method: "POST" })
       patch["status"] = org.status === "cancelled" ? "trial" : org.status;
     }
 
+    if (data.action === "cancel") {
+      const current = await admin
+        .from("organization_subscriptions")
+        .select("id,provider,environment,external_subscription_id")
+        .eq("organization_id", data.id)
+        .maybeSingle();
+      if (current.error) return { error: "Não foi possível conferir a assinatura." };
+      const sub = current.data;
+      try {
+        if (sub?.provider === "asaas") {
+          const { pauseRenewal } = await import("./asaas.server");
+          await pauseRenewal(admin, data.id, sub.external_subscription_id);
+        } else if (sub?.provider === "stripe" && sub.external_subscription_id) {
+          B.validateStripeRequest(sub.environment);
+          await B.stripeClient(sub.environment).subscriptions.cancel(sub.external_subscription_id);
+        }
+      } catch {
+        return { error: "Não foi possível confirmar o cancelamento no provedor." };
+      }
+      if (sub) {
+        const saved = await admin
+          .from("organization_subscriptions")
+          .update({ status: "cancelled", cancelled_at: now, updated_at: now })
+          .eq("id", sub.id);
+        if (saved.error) return { error: "Confira a conciliação do cancelamento no provedor." };
+      }
+    }
     const { error } = await admin.from("organizations").update(patch).eq("id", data.id);
     if (error) return { error: error.message };
-
-    // Reflete no provedor quando existir assinatura recorrente.
-    if (data.action === "cancel" && data.environment) {
-      const { data: sub } = await admin
-        .from("organization_subscriptions")
-        .select("id, external_subscription_id")
-        .eq("organization_id", data.id)
-        .in("status", ["trialing", "active", "past_due"])
-        .order("created_at", { ascending: false })
-        .limit(1)
-        .maybeSingle();
-      const external = (sub as { external_subscription_id: string | null } | null)
-        ?.external_subscription_id;
-      if (external) {
-        try {
-          const stripe = B.stripeClient(data.environment);
-          await stripe.subscriptions.cancel(external);
-        } catch (err) {
-          return { error: getStripeErrorMessage(err) };
-        }
-      }
-      await admin
-        .from("organization_subscriptions")
-        .update({ status: "cancelled", cancelled_at: now, updated_at: now })
-        .eq("organization_id", data.id)
-        .in("status", ["trialing", "active", "past_due"]);
-    }
 
     if (data.action === "suspend") {
       await admin
@@ -479,28 +488,43 @@ export const setManualSubscription = createServerFn({ method: "POST" })
     const admin = await assertStaff(context.userId);
     const now = new Date().toISOString();
 
-    await admin
+    const previous = await admin
       .from("organization_subscriptions")
-      .update({ status: "cancelled", cancelled_at: now, updated_at: now })
+      .select("external_subscription_id,status")
       .eq("organization_id", data.organization_id)
-      .in("status", ["trialing", "active", "past_due"]);
-
+      .maybeSingle();
+    if (
+      previous.error ||
+      (previous.data?.external_subscription_id && previous.data.status !== "cancelled")
+    )
+      throw new Error("Confira o cancelamento do contrato anterior no provedor.");
     const { data: created, error } = await admin
       .from("organization_subscriptions")
-      .insert({
-        organization_id: data.organization_id,
-        plan_id: data.plan_id,
-        status: "active",
-        seats: data.seats,
-        billing_interval: data.interval,
-        amount_cents: data.amount_cents,
-        currency: "BRL",
-        provider: "manual",
-        current_period_start: new Date(data.period_start).toISOString(),
-        current_period_end: new Date(data.period_end).toISOString(),
-        started_at: now,
-        notes: data.notes ?? null,
-      })
+      .upsert(
+        {
+          external_subscription_id: null,
+          external_customer_id: null,
+          external_price_id: null,
+          cancelled_at: null,
+          cancel_effective_at: null,
+          cancel_at_period_end: false,
+          past_due_since: null,
+          trial_end: null,
+          organization_id: data.organization_id,
+          plan_id: data.plan_id,
+          status: "active",
+          seats: data.seats,
+          billing_interval: data.interval,
+          amount_cents: data.amount_cents,
+          currency: "BRL",
+          provider: "manual",
+          current_period_start: new Date(data.period_start).toISOString(),
+          current_period_end: new Date(data.period_end).toISOString(),
+          started_at: now,
+          notes: data.notes ?? null,
+        },
+        { onConflict: "organization_id" },
+      )
       .select("id")
       .maybeSingle();
     if (error) throw new Error(error.message);
@@ -632,7 +656,9 @@ export const archivePlan = createServerFn({ method: "POST" })
         .eq("plan_id", data.id)
         .in("status", ["trialing", "active", "past_due"]);
       if ((count ?? 0) > 0) {
-        return { error: `Existem ${count} assinaturas vigentes neste plano. Migre-as antes de arquivar.` };
+        return {
+          error: `Existem ${count} assinaturas vigentes neste plano. Migre-as antes de arquivar.`,
+        };
       }
     }
     const { error } = await admin
@@ -644,9 +670,14 @@ export const archivePlan = createServerFn({ method: "POST" })
       })
       .eq("id", data.id);
     if (error) return { error: error.message };
-    await B.writePlatformAudit(admin, context.userId, data.archived ? "plan.archive" : "plan.restore", {
-      metadata: { plan_id: data.id },
-    });
+    await B.writePlatformAudit(
+      admin,
+      context.userId,
+      data.archived ? "plan.archive" : "plan.restore",
+      {
+        metadata: { plan_id: data.id },
+      },
+    );
     return { ok: true };
   });
 
@@ -657,7 +688,7 @@ export const listSubscriptionsAdmin = createServerFn({ method: "POST" })
   .validator(
     z.object({
       status: z.enum(["trialing", "active", "past_due", "suspended", "cancelled"]).optional(),
-      provider: z.enum(["stripe", "manual"]).optional(),
+      provider: z.enum(["stripe", "manual", "asaas"]).optional(),
       limit: z.number().int().min(1).max(200).default(100),
     }),
   )
@@ -666,7 +697,7 @@ export const listSubscriptionsAdmin = createServerFn({ method: "POST" })
     let q = admin
       .from("organization_subscriptions")
       .select(
-        "id, organization_id, status, provider, billing_interval, amount_cents, currency, seats, current_period_start, current_period_end, cancel_at_period_end, external_subscription_id, created_at, plans(code, name), organizations(name)",
+        "id, organization_id, status, provider, billing_interval, amount_cents, currency, seats, current_period_start, current_period_end, cancel_at_period_end, external_subscription_id, created_at, plans!organization_subscriptions_plan_id_fkey(code, name), organizations(name)",
       )
       .order("created_at", { ascending: false })
       .limit(data.limit);
@@ -809,10 +840,17 @@ export const updateInvoiceStatus = createServerFn({ method: "POST" })
         voided_at: data.status === "void" ? now : null,
         updated_at: now,
       })
-      .eq("id", data.id);
+      .eq("id", data.id)
+      .eq("origin", "manual")
+      .select("id")
+      .single();
     if (error) throw new Error(error.message);
     await B.writePlatformAudit(admin, context.userId, "invoice.status_change", {
-      metadata: { invoice_id: data.id, status: data.status, justification: data.justification ?? null },
+      metadata: {
+        invoice_id: data.id,
+        status: data.status,
+        justification: data.justification ?? null,
+      },
     });
     return { ok: true as const };
   });
@@ -861,6 +899,19 @@ export const recordManualPayment = createServerFn({ method: "POST" })
   .handler(async ({ context, data }) => {
     const B = await lib();
     const admin = await assertStaff(context.userId);
+    if (data.invoice_id) {
+      const invoice = await admin
+        .from("organization_invoices")
+        .select("id")
+        .eq("id", data.invoice_id)
+        .eq("organization_id", data.organization_id)
+        .eq("origin", "manual")
+        .eq("total_cents", data.amount_cents)
+        .in("status", ["open", "overdue"])
+        .single();
+      if (invoice.error || !invoice.data)
+        throw new Error("Fatura manual não disponível para este escritório.");
+    }
     const { error } = await admin.from("organization_payments").insert({
       organization_id: data.organization_id,
       invoice_id: data.invoice_id ?? null,
@@ -876,12 +927,6 @@ export const recordManualPayment = createServerFn({ method: "POST" })
     });
     if (error) throw new Error(error.message);
 
-    if (data.invoice_id) {
-      await admin
-        .from("organization_invoices")
-        .update({ status: "paid", paid_at: new Date(data.paid_at).toISOString() })
-        .eq("id", data.invoice_id);
-    }
     await B.writePlatformAudit(admin, context.userId, "payment.record_manual", {
       metadata: {
         organization_id: data.organization_id,
@@ -991,39 +1036,44 @@ export const reconcileOrganizationBilling = createServerFn({ method: "POST" })
   .validator(
     z.object({ organization_id: z.string().uuid(), environment: billingEnvironmentSchema }),
   )
-  .handler(async ({ context, data }): Promise<{ ok: true; subscriptions: number; invoices: number } | { error: string }> => {
-    const B = await lib();
-    const admin = await assertStaff(context.userId);
-    const org = await B.getOrgBillingRow(admin, data.organization_id);
-    if (!org.billing_provider_customer_id) {
-      return { error: "Este cliente ainda não tem cadastro no provedor de pagamento." };
-    }
-    try {
-      const stripe = B.stripeClient(data.environment);
-      const subs = await stripe.subscriptions.list({
-        customer: org.billing_provider_customer_id,
-        status: "all",
-        limit: 100,
-      });
-      for (const sub of subs.data) {
-        await B.syncSubscriptionFromProvider(admin, sub, data.environment);
+  .handler(
+    async ({
+      context,
+      data,
+    }): Promise<{ ok: true; subscriptions: number; invoices: number } | { error: string }> => {
+      const B = await lib();
+      const admin = await assertStaff(context.userId);
+      const org = await B.getOrgBillingRow(admin, data.organization_id);
+      if (!org.billing_provider_customer_id) {
+        return { error: "Este cliente ainda não tem cadastro no provedor de pagamento." };
       }
-      const invoices = await stripe.invoices.list({
-        customer: org.billing_provider_customer_id,
-        limit: 100,
-      });
-      for (const inv of invoices.data) {
-        await B.syncInvoiceFromProvider(admin, inv, data.environment);
+      try {
+        const stripe = B.stripeClient(data.environment);
+        const subs = await stripe.subscriptions.list({
+          customer: org.billing_provider_customer_id,
+          status: "all",
+          limit: 100,
+        });
+        for (const sub of subs.data) {
+          await B.syncSubscriptionFromProvider(admin, sub, data.environment);
+        }
+        const invoices = await stripe.invoices.list({
+          customer: org.billing_provider_customer_id,
+          limit: 100,
+        });
+        for (const inv of invoices.data) {
+          await B.syncInvoiceFromProvider(admin, inv, data.environment);
+        }
+        await B.writePlatformAudit(admin, context.userId, "billing.reconcile", {
+          metadata: {
+            organization_id: data.organization_id,
+            subscriptions: subs.data.length,
+            invoices: invoices.data.length,
+          },
+        });
+        return { ok: true, subscriptions: subs.data.length, invoices: invoices.data.length };
+      } catch (error) {
+        return { error: getStripeErrorMessage(error) };
       }
-      await B.writePlatformAudit(admin, context.userId, "billing.reconcile", {
-        metadata: {
-          organization_id: data.organization_id,
-          subscriptions: subs.data.length,
-          invoices: invoices.data.length,
-        },
-      });
-      return { ok: true, subscriptions: subs.data.length, invoices: invoices.data.length };
-    } catch (error) {
-      return { error: getStripeErrorMessage(error) };
-    }
-  });
+    },
+  );

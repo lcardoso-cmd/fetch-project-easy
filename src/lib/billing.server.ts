@@ -19,6 +19,29 @@ import {
 } from "@/lib/billing-shared";
 import { createStripeClient } from "@/lib/stripe.server";
 
+export function validateStripeRequest(env: BillingEnvironment, returnUrl?: string) {
+  const key = import.meta.env.VITE_PAYMENTS_CLIENT_TOKEN as string | undefined;
+  const mode = key?.startsWith("pk_test_")
+    ? "sandbox"
+    : key?.startsWith("pk_live_")
+      ? "live"
+      : null;
+  if (!mode || env !== mode) throw new Error("Ambiente de pagamento indisponível.");
+  if (returnUrl) {
+    const target = new URL(returnUrl);
+    const origin = new URL(
+      process.env.BILLING_APP_ORIGIN || "https://jurismind.b2bconsulting.com.br",
+    ).origin;
+    if (
+      target.origin !== origin ||
+      target.pathname !== "/organizacao/cobranca" ||
+      target.username ||
+      target.password
+    )
+      throw new Error("Retorno de cobrança inválido.");
+  }
+}
+
 export type Admin = {
   from: (table: string) => any;
   rpc: (
@@ -54,11 +77,12 @@ export async function saveCommercialSettings(
   admin: Admin,
   settings: CommercialSettings,
 ): Promise<void> {
-  const { error } = await admin
-    .from("app_settings")
-    .upsert({ key: "commercial", value: settings, updated_at: new Date().toISOString() }, {
+  const { error } = await admin.from("app_settings").upsert(
+    { key: "commercial", value: settings, updated_at: new Date().toISOString() },
+    {
       onConflict: "key",
-    });
+    },
+  );
   if (error) throw new Error(error.message);
 }
 
@@ -219,12 +243,12 @@ export async function listPlanRows(admin: Admin, includeArchived = false): Promi
 
 export function planPriceLookupKey(plan: PlanRow, interval: BillingInterval): string | null {
   return interval === "year"
-    ? plan.provider_yearly_price_id ?? null
-    : plan.provider_monthly_price_id ?? null;
+    ? (plan.provider_yearly_price_id ?? null)
+    : (plan.provider_monthly_price_id ?? null);
 }
 
 export function planAmountCents(plan: PlanRow, interval: BillingInterval): number {
-  return interval === "year" ? plan.yearly_price_cents ?? 0 : plan.monthly_price_cents;
+  return interval === "year" ? (plan.yearly_price_cents ?? 0) : plan.monthly_price_cents;
 }
 
 export async function findPlanByLookupKey(
@@ -265,7 +289,10 @@ export type OrgBillingRow = {
   country: string | null;
 };
 
-export async function getOrgBillingRow(admin: Admin, organizationId: string): Promise<OrgBillingRow> {
+export async function getOrgBillingRow(
+  admin: Admin,
+  organizationId: string,
+): Promise<OrgBillingRow> {
   const { data, error } = await admin
     .from("organizations")
     .select(
@@ -367,8 +394,7 @@ export async function syncSubscriptionFromProvider(
   const previous = existing.data as { id: string; status: string; plan_id: string } | null;
 
   const amountCents = item?.price?.unit_amount ?? 0;
-  const interval: BillingInterval =
-    item?.price?.recurring?.interval === "year" ? "year" : "month";
+  const interval: BillingInterval = item?.price?.recurring?.interval === "year" ? "year" : "month";
 
   const row = {
     organization_id: organizationId,
@@ -384,21 +410,41 @@ export async function syncSubscriptionFromProvider(
     external_customer_id:
       typeof subscription.customer === "string" ? subscription.customer : subscription.customer?.id,
     external_price_id: lookupKey ?? item?.price?.id ?? null,
-    current_period_start: isoFromUnix(item?.current_period_start ?? subscription.current_period_start),
+    current_period_start: isoFromUnix(
+      item?.current_period_start ?? subscription.current_period_start,
+    ),
     current_period_end: isoFromUnix(item?.current_period_end ?? subscription.current_period_end),
     cancel_at_period_end: Boolean(subscription.cancel_at_period_end),
     cancel_effective_at: isoFromUnix(subscription.cancel_at),
     trial_end: isoFromUnix(subscription.trial_end),
-    cancelled_at: status === "cancelled" ? isoFromUnix(subscription.canceled_at) ?? new Date().toISOString() : null,
+    cancelled_at:
+      status === "cancelled"
+        ? (isoFromUnix(subscription.canceled_at) ?? new Date().toISOString())
+        : null,
     past_due_since: status === "past_due" ? new Date().toISOString() : null,
     updated_at: new Date().toISOString(),
   };
 
-  if (!row.plan_id) delete (row as Record<string, unknown>).plan_id;
+  if (!row.plan_id) throw new Error("Plano do provedor não identificado.");
+  const current = await admin
+    .from("organization_subscriptions")
+    .select("external_subscription_id,status,provider")
+    .eq("organization_id", organizationId)
+    .maybeSingle();
+  if (current.error) throw new Error(current.error.message);
+  if (
+    current.data &&
+    current.data.status !== "cancelled" &&
+    ((current.data.external_subscription_id &&
+      current.data.external_subscription_id !== subscription.id) ||
+      current.data.provider === "asaas" ||
+      (current.data.provider === "manual" && current.data.status === "active"))
+  )
+    throw new Error("Assinatura divergente.");
 
   const { data: saved, error } = await admin
     .from("organization_subscriptions")
-    .upsert(row, { onConflict: "external_subscription_id" })
+    .upsert(row, { onConflict: "organization_id" })
     .select("id")
     .maybeSingle();
   if (error) throw new Error(error.message);
@@ -485,8 +531,7 @@ export async function syncInvoiceFromProvider(
   invoice: any,
   env: BillingEnvironment,
 ): Promise<string | null> {
-  const customerId =
-    typeof invoice.customer === "string" ? invoice.customer : invoice.customer?.id;
+  const customerId = typeof invoice.customer === "string" ? invoice.customer : invoice.customer?.id;
   const organizationId =
     invoice.subscription_details?.metadata?.organizationId ??
     invoice.metadata?.organizationId ??
@@ -494,7 +539,7 @@ export async function syncInvoiceFromProvider(
   if (!organizationId) return null;
 
   const subscriptionId = invoice.subscription
-    ? (
+    ? ((
         (
           await admin
             .from("organization_subscriptions")
@@ -502,7 +547,7 @@ export async function syncInvoiceFromProvider(
             .eq("external_subscription_id", invoice.subscription)
             .maybeSingle()
         ).data as { id: string } | null
-      )?.id ?? null
+      )?.id ?? null)
     : null;
 
   const status =
@@ -574,7 +619,7 @@ export async function syncPaymentFromProvider(
   if (!organizationId) return null;
 
   const invoiceId = input.externalInvoiceId
-    ? (
+    ? ((
         (
           await admin
             .from("organization_invoices")
@@ -582,7 +627,7 @@ export async function syncPaymentFromProvider(
             .eq("external_invoice_id", input.externalInvoiceId)
             .maybeSingle()
         ).data as { id: string } | null
-      )?.id ?? null
+      )?.id ?? null)
     : null;
 
   const { error } = await admin.from("organization_payments").upsert(
@@ -613,25 +658,23 @@ export type BillingSnapshot = {
   organization: OrgBillingRow;
   operationalState: string;
   entitlements: Record<string, string | number | boolean | null>;
-  subscription:
-    | {
-        id: string;
-        status: SubscriptionStatus;
-        plan_id: string | null;
-        plan_name: string | null;
-        plan_code: string | null;
-        billing_interval: BillingInterval;
-        amount_cents: number;
-        currency: string;
-        seats: number;
-        provider: string;
-        current_period_start: string | null;
-        current_period_end: string | null;
-        cancel_at_period_end: boolean;
-        trial_end: string | null;
-        mrr_cents: number;
-      }
-    | null;
+  subscription: {
+    id: string;
+    status: SubscriptionStatus;
+    plan_id: string | null;
+    plan_name: string | null;
+    plan_code: string | null;
+    billing_interval: BillingInterval;
+    amount_cents: number;
+    currency: string;
+    seats: number;
+    provider: string;
+    current_period_start: string | null;
+    current_period_end: string | null;
+    cancel_at_period_end: boolean;
+    trial_end: string | null;
+    mrr_cents: number;
+  } | null;
   trialEndsAt: string | null;
 };
 
@@ -646,7 +689,7 @@ export async function getBillingSnapshot(
     admin.rpc("org_effective_entitlements", { _organization_id: organizationId }),
     admin
       .from("organization_subscriptions")
-      .select("*, plans(name, code)")
+      .select("*, plans!organization_subscriptions_plan_id_fkey(name, code)")
       .eq("organization_id", organizationId)
       .in("status", ["trialing", "active", "past_due", "suspended"])
       .order("created_at", { ascending: false })

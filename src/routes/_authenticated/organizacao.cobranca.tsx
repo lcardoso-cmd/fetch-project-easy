@@ -78,6 +78,10 @@ function OrgBillingPage() {
         },
       });
       if ("error" in res) throw new Error(res.error);
+      if ("url" in res) {
+        window.location.assign(res.url);
+        return null;
+      }
       return res.clientSecret;
     },
     onSuccess: (secret) => setClientSecret(secret),
@@ -119,7 +123,15 @@ function OrgBillingPage() {
 
   return (
     <div className="space-y-6">
-      <PaymentTestModeBanner />
+      {data?.checkoutMode === "stripe" && <PaymentTestModeBanner />}
+      {data?.checkoutMode === "sandbox" && (
+        <p role="status">
+          Asaas em teste. Os pagamentos simulados não alteram o acesso do escritório.
+        </p>
+      )}
+      {data?.checkoutMode === "disabled" && (
+        <p role="status">A contratação online está temporariamente indisponível.</p>
+      )}
       <PageHeader
         title="Assinatura e cobrança"
         subtitle="Plano do escritório, faturas emitidas, pagamentos e gestão da assinatura."
@@ -144,7 +156,9 @@ function OrgBillingPage() {
           <div>
             <p className="text-muted-foreground">Estado operacional</p>
             <Badge variant="outline" className="mt-1">
-              {snapshot ? OPERATIONAL_STATE_LABELS[snapshot.operationalState as OperationalState] : "—"}
+              {snapshot
+                ? OPERATIONAL_STATE_LABELS[snapshot.operationalState as OperationalState]
+                : "—"}
             </Badge>
           </div>
           <div>
@@ -196,7 +210,9 @@ function OrgBillingPage() {
         <CardHeader className="flex-row items-center justify-between gap-3 pb-3">
           <div>
             <CardTitle className="text-base">Planos disponíveis</CardTitle>
-            <CardDescription>Escolha a periodicidade e contrate com pagamento online.</CardDescription>
+            <CardDescription>
+              Escolha a periodicidade e contrate com pagamento online.
+            </CardDescription>
           </div>
           <div className="flex gap-1 rounded-md border p-1">
             {(["month", "year"] as BillingInterval[]).map((i) => (
@@ -216,7 +232,7 @@ function OrgBillingPage() {
             .filter((p) => !p.is_trial_default)
             .map((p) => {
               const cents = interval === "year" ? p.yearly_price_cents : p.monthly_price_cents;
-              const isCurrent = sub?.plan_name === p.name;
+              const isCurrent = sub?.plan_id === p.id;
               return (
                 <div key={p.id} className="rounded-lg border p-4">
                   <p className="font-medium">{p.name}</p>
@@ -230,7 +246,12 @@ function OrgBillingPage() {
                     className="mt-3 w-full"
                     size="sm"
                     disabled={
-                      !p.purchasable || cents == null || checkout.isPending || isCurrent || !env
+                      !p.purchasable ||
+                      !cents ||
+                      cents < 0 ||
+                      checkout.isPending ||
+                      isCurrent ||
+                      (data?.checkoutMode === "stripe" && !env)
                     }
                     onClick={() => checkout.mutate(p.code)}
                   >
@@ -254,22 +275,47 @@ function OrgBillingPage() {
           <CardTitle className="text-base">Gestão da assinatura</CardTitle>
         </CardHeader>
         <CardContent className="flex flex-wrap gap-2">
-          <Button variant="outline" onClick={() => portal.mutate()} disabled={portal.isPending}>
-            Abrir portal de cobrança
-          </Button>
-          {sub && !sub.cancel_at_period_end && (
-            <Button
-              variant="outline"
-              onClick={() => cancel.mutate(true)}
-              disabled={cancel.isPending}
-            >
-              Cancelar ao fim do ciclo
-            </Button>
+          {sub?.provider === "asaas" && (
+            <>
+              <p>Interromper a renovação preserva o período pago e as cobranças já emitidas.</p>
+              {!sub.cancel_at_period_end && (
+                <Button
+                  variant="outline"
+                  disabled={cancel.isPending}
+                  onClick={() => {
+                    if (
+                      window.confirm(
+                        "Interromper as próximas renovações no Asaas? As faturas já emitidas serão mantidas.",
+                      )
+                    )
+                      cancel.mutate(true);
+                  }}
+                >
+                  Interromper renovação
+                </Button>
+              )}
+            </>
           )}
-          {sub?.cancel_at_period_end && (
-            <Button onClick={() => cancel.mutate(false)} disabled={cancel.isPending}>
-              Retomar renovação
-            </Button>
+          {sub?.provider !== "asaas" && (
+            <>
+              <Button variant="outline" onClick={() => portal.mutate()} disabled={portal.isPending}>
+                Abrir portal de cobrança
+              </Button>
+              {sub && !sub.cancel_at_period_end && (
+                <Button
+                  variant="outline"
+                  onClick={() => cancel.mutate(true)}
+                  disabled={cancel.isPending}
+                >
+                  Cancelar ao fim do ciclo
+                </Button>
+              )}
+              {sub?.cancel_at_period_end && (
+                <Button onClick={() => cancel.mutate(false)} disabled={cancel.isPending}>
+                  Retomar renovação
+                </Button>
+              )}
+            </>
           )}
         </CardContent>
       </Card>

@@ -25,6 +25,8 @@ export const getMyBilling = createServerFn({ method: "POST" })
   .handler(async ({ context, data }) => {
     const B = await lib();
     const admin = await B.getAdmin();
+    const { checkoutMode } = await import("./asaas.server");
+    const mode = checkoutMode(context.organizationId);
     const [snapshot, plans, invoices, payments, events] = await Promise.all([
       B.getBillingSnapshot(admin, context.organizationId),
       B.listPlanRows(admin),
@@ -38,7 +40,9 @@ export const getMyBilling = createServerFn({ method: "POST" })
         .limit(50),
       admin
         .from("organization_payments")
-        .select("id, amount_cents, status, method, method_summary, paid_at, provider, failure_reason")
+        .select(
+          "id, amount_cents, status, method, method_summary, paid_at, provider, failure_reason",
+        )
         .eq("organization_id", context.organizationId)
         .order("paid_at", { ascending: false })
         .limit(50),
@@ -53,16 +57,22 @@ export const getMyBilling = createServerFn({ method: "POST" })
     return {
       environment: data.environment,
       snapshot,
-      plans: plans.map((p) => ({
-        id: p.id,
-        code: p.code,
-        name: p.name,
-        currency: p.currency,
-        monthly_price_cents: p.monthly_price_cents,
-        yearly_price_cents: p.yearly_price_cents,
-        is_trial_default: p.is_trial_default,
-        purchasable: Boolean(p.provider_monthly_price_id || p.provider_yearly_price_id),
-      })),
+      checkoutMode: mode,
+      plans: plans
+        .filter((p) => p.active)
+        .map((p) => ({
+          id: p.id,
+          code: p.code,
+          name: p.name,
+          currency: p.currency,
+          monthly_price_cents: p.monthly_price_cents,
+          yearly_price_cents: p.yearly_price_cents,
+          is_trial_default: p.is_trial_default,
+          purchasable:
+            mode === "stripe"
+              ? Boolean(p.provider_monthly_price_id || p.provider_yearly_price_id)
+              : mode !== "disabled" && p.currency === "BRL" && !p.is_trial_default,
+        })),
       invoices: (invoices.data ?? []) as any[],
       payments: (payments.data ?? []) as any[],
       events: (events.data ?? []) as any[],
@@ -71,7 +81,7 @@ export const getMyBilling = createServerFn({ method: "POST" })
 
 // ─────────────────────── Checkout ───────────────────────
 
-type CheckoutResult = { clientSecret: string } | { error: string };
+type CheckoutResult = { url: string } | { clientSecret: string } | { error: string };
 
 export const startSubscriptionCheckout = createServerFn({ method: "POST" })
   .middleware([requireOrgPermission("subscription.manage")])
@@ -88,9 +98,29 @@ export const startSubscriptionCheckout = createServerFn({ method: "POST" })
     const admin = await B.getAdmin();
     const plans = await B.listPlanRows(admin);
     const plan = plans.find((p) => p.code === data.plan_code);
-    if (!plan) return { error: "Plano indisponível." };
+    if (!plan?.active || plan.is_trial_default) return { error: "Plano indisponível." };
+    const asaas = await import("./asaas.server");
+    const mode = asaas.checkoutMode(context.organizationId);
+    if (mode === "disabled") return { error: "Contratação temporariamente indisponível." };
+    if (mode !== "stripe") {
+      try {
+        return await asaas.checkout(
+          admin,
+          await B.getOrgBillingRow(admin, context.organizationId),
+          plan,
+          data.interval,
+        );
+      } catch {
+        return {
+          error:
+            "Não foi possível confirmar a contratação. Verifique a fatura antes de tentar novamente.",
+        };
+      }
+    }
+    B.validateStripeRequest(data.environment, data.returnUrl);
     const lookupKey = B.planPriceLookupKey(plan, data.interval as BillingInterval);
-    if (!lookupKey) return { error: "Este plano não tem preço configurado para essa periodicidade." };
+    if (!lookupKey)
+      return { error: "Este plano não tem preço configurado para essa periodicidade." };
 
     try {
       const stripe = B.stripeClient(data.environment);
@@ -146,7 +176,8 @@ export const openBillingPortal = createServerFn({ method: "POST" })
     const B = await lib();
     const admin = await B.getAdmin();
     const org = await B.getOrgBillingRow(admin, context.organizationId);
-    if (!org.billing_provider_customer_id) {
+    B.validateStripeRequest(data.environment, data.returnUrl);
+    if (org.billing_environment !== data.environment || !org.billing_provider_customer_id) {
       return { error: "Ainda não existe assinatura ativa para abrir o portal de cobrança." };
     }
     try {
@@ -177,18 +208,34 @@ export const setSubscriptionCancellation = createServerFn({ method: "POST" })
     const admin = await B.getAdmin();
     const snapshot = await B.getBillingSnapshot(admin, context.organizationId);
     const sub = snapshot.subscription;
+    if (sub?.provider === "asaas" && !data.cancel)
+      return { error: "Solicite a reativação ao financeiro." };
     if (!sub) return { error: "Nenhuma assinatura ativa encontrada." };
 
-    const { data: row } = await admin
+    const { data: row, error: readError } = await admin
       .from("organization_subscriptions")
-      .select("id, external_subscription_id, provider")
+      .select("id, external_subscription_id, provider, environment")
+      .eq("organization_id", context.organizationId)
       .eq("id", sub.id)
       .maybeSingle();
+    if (readError || !row || row.provider !== sub.provider)
+      return { error: "Recarregue a assinatura e tente novamente." };
     const external = (row as { external_subscription_id: string | null } | null)
       ?.external_subscription_id;
 
     try {
-      if (external) {
+      if (row.provider === "asaas") {
+        if (!external || row.environment !== "live")
+          return { error: "Assinatura Asaas não vinculada." };
+        const { pauseRenewal } = await import("./asaas.server");
+        try {
+          await pauseRenewal(admin, context.organizationId, external);
+        } catch {
+          return { error: "Não foi possível confirmar o cancelamento no Asaas." };
+        }
+      } else if (external) {
+        if (row.environment !== data.environment) return { error: "Ambiente divergente." };
+        B.validateStripeRequest(data.environment);
         const stripe = B.stripeClient(data.environment);
         await stripe.subscriptions.update(external, { cancel_at_period_end: data.cancel });
       }
