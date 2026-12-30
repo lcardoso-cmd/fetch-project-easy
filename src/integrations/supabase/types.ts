@@ -415,6 +415,61 @@ export type Database = {
         }
         Relationships: []
       }
+      asaas_orders: {
+        Row: {
+          amount_cents: number
+          closed_at: string | null
+          created_at: string
+          customer_id: string | null
+          cycle: string
+          environment: string
+          id: string
+          organization_id: string
+          plan_id: string
+          subscription_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          amount_cents: number
+          closed_at?: string | null
+          created_at?: string
+          customer_id?: string | null
+          cycle: string
+          environment: string
+          id?: string
+          organization_id: string
+          plan_id: string
+          subscription_id?: string | null
+        }
+        Update: {
+          amount_cents?: number
+          closed_at?: string | null
+          created_at?: string
+          customer_id?: string | null
+          cycle?: string
+          environment?: string
+          id?: string
+          organization_id?: string
+          plan_id?: string
+          subscription_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "asaas_orders_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "asaas_orders_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "plans"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       b2b_service_catalog: {
         Row: {
           active: boolean
@@ -2947,6 +3002,7 @@ export type Database = {
           expires_at: string
           id: string
           invited_by_user_id: string
+          membership_applied_at: string | null
           organization_id: string
           role: Database["public"]["Enums"]["org_role"]
           status: Database["public"]["Enums"]["org_invitation_status"]
@@ -2962,6 +3018,7 @@ export type Database = {
           expires_at?: string
           id?: string
           invited_by_user_id: string
+          membership_applied_at?: string | null
           organization_id: string
           role?: Database["public"]["Enums"]["org_role"]
           status?: Database["public"]["Enums"]["org_invitation_status"]
@@ -2976,6 +3033,7 @@ export type Database = {
           expires_at?: string
           id?: string
           invited_by_user_id?: string
+          membership_applied_at?: string | null
           organization_id?: string
           role?: Database["public"]["Enums"]["org_role"]
           status?: Database["public"]["Enums"]["org_invitation_status"]
@@ -3284,6 +3342,13 @@ export type Database = {
           status?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "billing_same_org"
+            columns: ["invoice_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "organization_invoices"
+            referencedColumns: ["id", "organization_id"]
+          },
           {
             foreignKeyName: "organization_payments_invoice_id_fkey"
             columns: ["invoice_id"]
@@ -5110,6 +5175,20 @@ export type Database = {
           prompt_tokens: number
           total_tokens: number
         }[]
+      }
+      apply_asaas_payment: {
+        Args: {
+          _due: string
+          _event: string
+          _method: string
+          _order: string
+          _paid: string
+          _payment: string
+          _status: string
+          _type: string
+          _url: string
+        }
+        Returns: string
       }
       can_view_all_ai_usage: { Args: { _user_id: string }; Returns: boolean }
       case_organization: { Args: { _case_id: string }; Returns: string }

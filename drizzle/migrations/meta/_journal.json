@@ -36,6 +36,13 @@
       "when": 1798599200000,
       "tag": "0004_office_access",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798599900169,
+      "tag": "0005_apply_pending_asaas_and_office_access",
+      "breakpoints": true
     }
   ]
 }
