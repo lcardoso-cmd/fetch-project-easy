@@ -27,12 +27,17 @@ function apply(mode: ThemeMode): "light" | "dark" {
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [theme, setThemeState] = useState<ThemeMode>("system");
+  const [theme, setThemeState] = useState<ThemeMode>("light");
   const [resolved, setResolved] = useState<"light" | "dark">("light");
 
   useEffect(() => {
-    const stored = (typeof localStorage !== "undefined" && localStorage.getItem(STORAGE_KEY)) as ThemeMode | null;
-    const initial: ThemeMode = stored === "light" || stored === "dark" || stored === "system" ? stored : "system";
+    let initial: ThemeMode = "light";
+    try {
+      const stored = localStorage.getItem(STORAGE_KEY);
+      if (stored === "dark" || stored === "system") initial = stored;
+    } catch {
+      // Mantém o tema claro quando o armazenamento local está bloqueado.
+    }
     setThemeState(initial);
     setResolved(apply(initial));
   }, []);
@@ -64,7 +69,7 @@ export function useTheme(): ThemeContextValue {
   const ctx = useContext(ThemeContext);
   if (!ctx) {
     // Fallback for early renders — no-op setter
-    return { theme: "system", resolved: "light", setTheme: () => {} };
+    return { theme: "light", resolved: "light", setTheme: () => {} };
   }
   return ctx;
 }

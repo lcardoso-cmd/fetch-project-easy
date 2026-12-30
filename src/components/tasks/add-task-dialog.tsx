@@ -36,18 +36,24 @@ export type NewTaskPayload = {
 
 export function AddTaskDialog({
   children,
+  open: externalOpen,
+  onOpenChange,
   onCreate,
   assignees = [],
   cases,
   defaultCaseId,
 }: {
-  children: React.ReactNode;
+  children?: React.ReactNode;
+  open?: boolean;
+  onOpenChange?: (value: boolean) => void;
   onCreate: (t: NewTaskPayload) => Promise<void> | void;
   assignees?: { id: string; name: string }[];
   cases?: { id: string; title: string }[];
   defaultCaseId?: string;
 }) {
-  const [open, setOpen] = useState(false);
+  const [localOpen, setLocalOpen] = useState(false);
+  const open = externalOpen ?? localOpen;
+  const setOpen = onOpenChange ?? setLocalOpen;
   const [title, setTitle] = useState("");
   const [assigneeId, setAssigneeId] = useState<string | undefined>();
   const [dueDate, setDueDate] = useState<Date | undefined>();
@@ -87,8 +93,8 @@ export function AddTaskDialog({
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>{children}</DialogTrigger>
-      <DialogContent className="sm:max-w-[480px]">
+      {children && <DialogTrigger asChild>{children}</DialogTrigger>}
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-[480px]">
         <DialogHeader>
           <DialogTitle>Adicionar nova tarefa</DialogTitle>
           <DialogDescription>

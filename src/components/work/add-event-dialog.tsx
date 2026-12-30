@@ -34,16 +34,22 @@ export const EVENT_TYPE_LABEL: Record<string, string> = {
 /** Criação de prazo/compromisso. Reutiliza a função de servidor existente. */
 export function AddEventDialog({
   children,
+  open: externalOpen,
+  onOpenChange,
   cases = [],
   defaultCaseId,
 }: {
-  children: React.ReactNode;
+  children?: React.ReactNode;
+  open?: boolean;
+  onOpenChange?: (value: boolean) => void;
   cases?: { id: string; title: string }[];
   defaultCaseId?: string;
 }) {
   const qc = useQueryClient();
   const createFn = useServerFn(createEvent);
-  const [open, setOpen] = useState(false);
+  const [localOpen, setLocalOpen] = useState(false);
+  const open = externalOpen ?? localOpen;
+  const setOpen = onOpenChange ?? setLocalOpen;
   const [busy, setBusy] = useState(false);
   const [form, setForm] = useState({
     title: "",
@@ -71,6 +77,7 @@ export function AddEventDialog({
         },
       });
       await qc.invalidateQueries({ queryKey: ["events"] });
+      void qc.invalidateQueries({ queryKey: ["cockpit"] });
       toast.success("Compromisso criado");
       setOpen(false);
       setForm({
@@ -89,8 +96,8 @@ export function AddEventDialog({
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>{children}</DialogTrigger>
-      <DialogContent className="sm:max-w-lg">
+      {children && <DialogTrigger asChild>{children}</DialogTrigger>}
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Novo prazo ou compromisso</DialogTitle>
           <DialogDescription className="text-sm">
@@ -118,9 +125,7 @@ export function AddEventDialog({
             <Label className="text-sm">Tipo</Label>
             <Select
               value={form.event_type}
-              onValueChange={(v) =>
-                setForm({ ...form, event_type: v as typeof form.event_type })
-              }
+              onValueChange={(v) => setForm({ ...form, event_type: v as typeof form.event_type })}
             >
               <SelectTrigger>
                 <SelectValue />

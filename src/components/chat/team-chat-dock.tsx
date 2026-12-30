@@ -1,15 +1,12 @@
 import { useCallback, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { useRouterState } from "@tanstack/react-router";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Link, useRouterState } from "@tanstack/react-router";
 import { useQuery as useRQ, useQueryClient } from "@tanstack/react-query";
 import { Minus, X, Users, Hash, MessageSquare, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import {
   getOrCreateCaseConversation,
   getOrCreateDM,
@@ -44,7 +41,7 @@ function useCurrentCaseId(): string | undefined {
  */
 export function TeamChatDock() {
   const { user } = useAuth();
-  const isMobile = useIsMobile();
+  const isMobile = useIsMobile(1024);
   const caseId = useCurrentCaseId();
   const queryClient = useQueryClient();
 
@@ -68,21 +65,22 @@ export function TeamChatDock() {
 
   const visible = useMemo(() => {
     const term = search.trim().toLowerCase();
-    const list = term
-      ? contacts.filter((c) => c.name.toLowerCase().includes(term))
-      : contacts;
+    const list = term ? contacts.filter((c) => c.name.toLowerCase().includes(term)) : contacts;
     return searching || isMobile ? list : list.slice(0, 8);
   }, [contacts, search, searching, isMobile]);
 
-  const focus = useCallback((win: ChatWindow) => {
-    setMinimized((prev) => prev.filter((c) => c.key !== win.key));
-    setOpen((prev) => (prev.some((c) => c.key === win.key) ? prev : [...prev, win]));
-    setStripOpen(false);
-    setSearching(false);
-    setSearch("");
-    queryClient.invalidateQueries({ queryKey: ["chat-contacts"] });
-    queryClient.invalidateQueries({ queryKey: ["my-conversations"] });
-  }, [queryClient]);
+  const focus = useCallback(
+    (win: ChatWindow) => {
+      setMinimized((prev) => prev.filter((c) => c.key !== win.key));
+      setOpen((prev) => (prev.some((c) => c.key === win.key) ? prev : [...prev, win]));
+      setStripOpen(false);
+      setSearching(false);
+      setSearch("");
+      queryClient.invalidateQueries({ queryKey: ["chat-contacts"] });
+      queryClient.invalidateQueries({ queryKey: ["my-conversations"] });
+    },
+    [queryClient],
+  );
 
   const openDM = async (contact: { user_id: string; name: string }) => {
     try {
@@ -161,7 +159,7 @@ export function TeamChatDock() {
             key={win.key}
             className="pointer-events-auto flex h-[100dvh] w-screen flex-col overflow-hidden border border-border bg-background shadow-2xl duration-200 animate-in slide-in-from-right-8 fade-in-0 sm:h-[520px] sm:w-[360px] sm:rounded-xl"
           >
-            <div className="flex h-12 items-center justify-between gap-2 border-b border-white/[0.14] bg-primary px-3 text-primary-foreground">
+            <div className="flex h-12 items-center justify-between gap-2 border-b border-sidebar-border bg-primary px-3 text-primary-foreground">
               <div className="flex min-w-0 items-center gap-2">
                 <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary-foreground/20 text-[13px] font-semibold">
                   {win.initials}
@@ -205,33 +203,45 @@ export function TeamChatDock() {
 
       {/* Barra de círculos */}
       {isMobile ? (
-        <div className="fixed bottom-4 right-4 z-50 flex flex-col items-end gap-2">
-          {stripOpen && (
-            <div className="max-h-[50dvh] w-[288px] overflow-y-auto rounded-xl border border-border bg-card p-2 shadow-2xl duration-200 animate-in slide-in-from-right-4 fade-in-0">
-              <RailList
-                contacts={visible}
-                caseId={caseId}
-                onGeneral={openGeneral}
-                onCase={openCase}
-                onContact={openDM}
-                layout="list"
-              />
-            </div>
-          )}
-          <Button
-            size="icon"
-            className="h-14 w-14 rounded-full shadow-lg"
-            onClick={() => setStripOpen((v) => !v)}
-            aria-label="Abrir chat da equipe"
+        <Popover open={stripOpen} onOpenChange={setStripOpen}>
+          <PopoverTrigger asChild>
+            <button type="button" className="jm-tab relative lg:hidden" aria-label="Chat da equipe">
+              <MessageSquare strokeWidth={1.7} aria-hidden />
+              Chat
+              {contacts.some((c) => c.unread > 0) && (
+                <span
+                  className="absolute top-2 ml-6 size-2 rounded-full bg-primary"
+                  aria-label="Mensagens não lidas"
+                />
+              )}
+            </button>
+          </PopoverTrigger>
+          <PopoverContent
+            side="top"
+            align="end"
+            className="max-h-[62dvh] w-[min(21rem,90vw)] overflow-y-auto p-2"
           >
-            {stripOpen ? <X className="h-6 w-6" /> : <MessageSquare className="h-6 w-6" />}
-          </Button>
-        </div>
+            <Link
+              to="/conversas"
+              className="block border-b p-3 text-sm font-semibold"
+              onClick={() => setStripOpen(false)}
+            >
+              Todas as conversas
+            </Link>
+            <RailList
+              contacts={visible}
+              caseId={caseId}
+              onGeneral={openGeneral}
+              onCase={openCase}
+              onContact={openDM}
+              layout="list"
+            />
+          </PopoverContent>
+        </Popover>
       ) : (
         <aside
           aria-label="Chat da equipe"
-          className="fixed right-0 top-0 z-50 hidden h-dvh w-14 flex-col items-center gap-2 border-l border-white/[0.12] bg-[hsl(var(--sidebar-background,222_100%_11%))] py-3 lg:flex"
-          style={{ backgroundColor: "#000038" }}
+          className="fixed right-0 top-0 z-50 hidden h-dvh w-14 flex-col items-center gap-2 border-l border-sidebar-border bg-sidebar py-3 lg:flex"
         >
           <Tooltip>
             <TooltipTrigger asChild>
@@ -239,7 +249,7 @@ export function TeamChatDock() {
                 type="button"
                 onClick={() => setSearching((v) => !v)}
                 aria-label="Buscar colaborador"
-                className="flex h-9 w-9 items-center justify-center rounded-full border border-white/[0.14] text-white/80 transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00FFFF]"
+                className="flex h-9 w-9 items-center justify-center rounded-full border border-sidebar-border text-muted-foreground transition-colors hover:bg-sidebar-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
               >
                 <Search className="h-[17px] w-[17px]" />
               </button>
@@ -259,14 +269,14 @@ export function TeamChatDock() {
           </div>
 
           {minimized.length > 0 && (
-            <div className="flex w-full flex-col items-center gap-2 border-t border-white/[0.12] pt-2">
+            <div className="flex w-full flex-col items-center gap-2 border-t border-sidebar-border pt-2">
               {minimized.map((win) => (
                 <Tooltip key={win.key}>
                   <TooltipTrigger asChild>
                     <button
                       type="button"
                       onClick={() => focus(win)}
-                      className="flex h-9 w-9 items-center justify-center rounded-full bg-white/[0.14] text-[12px] font-semibold text-white ring-1 ring-[#00FFFF]/60 transition-colors hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00FFFF]"
+                      className="flex h-9 w-9 items-center justify-center rounded-full bg-muted text-[12px] font-semibold text-sidebar-foreground ring-1 ring-sidebar-ring/60 transition-colors hover:bg-sidebar-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
                       aria-label={`Reabrir conversa com ${win.title}`}
                     >
                       {win.initials}
@@ -379,15 +389,9 @@ function RailList({
           <Users className="h-[17px] w-[17px]" />
         </RailButton>
       )}
-      <span aria-hidden="true" className="my-1 h-px w-6 bg-white/[0.12]" />
+      <span aria-hidden="true" className="my-1 h-px w-6 bg-border" />
       {contacts.map((c) => (
-        <RailButton
-          key={c.user_id}
-          label={c.name}
-          unread={c.unread}
-          online
-          onClick={() => onContact(c)}
-        >
+        <RailButton key={c.user_id} label={c.name} unread={c.unread} onClick={() => onContact(c)}>
           <span className="text-[12px] font-semibold">{initialsOf(c.name)}</span>
         </RailButton>
       ))}
@@ -398,13 +402,11 @@ function RailList({
 function RailButton({
   label,
   unread = 0,
-  online,
   onClick,
   children,
 }: {
   label: string;
   unread?: number;
-  online?: boolean;
   onClick: () => void;
   children: React.ReactNode;
 }) {
@@ -415,17 +417,11 @@ function RailButton({
           type="button"
           onClick={onClick}
           aria-label={`Abrir conversa: ${label}`}
-          className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/[0.08] text-white transition-colors hover:bg-white/[0.18] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00FFFF]"
+          className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-muted text-sidebar-foreground transition-colors hover:bg-sidebar-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
         >
           {children}
-          {online && (
-            <span
-              aria-hidden="true"
-              className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-[#000038] bg-emerald-400"
-            />
-          )}
           {unread > 0 && (
-            <span className="absolute -right-1 -top-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[#00FFFF] px-1 text-[11px] font-bold text-[#000038]">
+            <span className="absolute -right-1 -top-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-sidebar-primary px-1 text-[11px] font-bold text-sidebar-primary-foreground">
               {unread > 9 ? "9+" : unread}
             </span>
           )}

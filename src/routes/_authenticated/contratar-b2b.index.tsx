@@ -19,7 +19,8 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { useAccess } from "@/hooks/use-access";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
@@ -82,20 +83,32 @@ function normalize(s: string) {
 }
 
 function HireB2bIndex() {
+  const { hasOrgPermission, organization } = useAccess();
+  const canRequest = hasOrgPermission("services.request");
   const catalogFn = useServerFn(listB2bCatalog);
   const mineFn = useServerFn(listMyB2bRequests);
   const { q, status } = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
 
-  const { data: catalog = [] } = useQuery({
+  const {
+    data: catalog = [],
+    isLoading: loadingCatalog,
+    isError: catalogError,
+    refetch: reloadCatalog,
+  } = useQuery({
     queryKey: ["b2b-catalog"],
     queryFn: () => catalogFn(),
   });
-  const { data: mineData } = useQuery({
-    queryKey: ["b2b-my-requests"],
+  const {
+    data: mineData,
+    isLoading: loadingMine,
+    isError: mineError,
+    refetch: reloadMine,
+  } = useQuery({
+    queryKey: ["b2b-my-requests", organization?.id],
     queryFn: () => mineFn({ data: { limit: 50, offset: 0 } }),
   });
-  const mine = mineData?.items ?? [];
+  const mine = useMemo(() => mineData?.items ?? [], [mineData]);
 
   // Debounce local input into URL search param
   const [qLocal, setQLocal] = useState(q);
@@ -134,58 +147,63 @@ function HireB2bIndex() {
 
   return (
     <div className="space-y-8">
-      <div className="rounded-2xl border bg-gradient-to-br from-primary/10 via-background to-background p-6 sm:p-8">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <div className="space-y-3 max-w-3xl">
-            <Badge variant="secondary" className="w-fit">B2B Consulting</Badge>
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
-              Contrate assistência técnica especializada
-            </h1>
-            <p className="text-muted-foreground">
-              Assessoria econômico-contábil, financeira e de engenharia para escritórios
-              de advocacia. Peritos com atuação em arbitragens nacionais e internacionais,
-              litígios complexos e contencioso administrativo.
-            </p>
-          </div>
-        </div>
-      </div>
-
-      <section className="space-y-4">
-        <div className="flex items-end justify-between">
-          <div>
-            <h2 className="text-lg font-semibold">Catálogo de serviços</h2>
-            <p className="text-sm text-muted-foreground">
-              Escolha o tipo de trabalho para abrir uma solicitação.
-            </p>
-          </div>
-        </div>
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {catalog.map((s) => {
-            const Icon = ICONS[s.icon] ?? Briefcase;
-            return (
-              <Card key={s.slug} className="flex flex-col">
-                <CardHeader className="space-y-3">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                    <Icon className="h-5 w-5" />
+      <header className="max-w-3xl space-y-3">
+        <h1 className="text-page-title">Consultoria B2B</h1>
+        <p className="text-[15px] leading-relaxed text-muted-foreground">
+          A B2B Consulting apoia o escritório em questões de engenharia, contabilidade e finanças.
+          Os serviços técnicos têm escopo e honorários próprios, separados da assinatura do
+          JurisMind.
+        </p>
+      </header>
+      <section className="space-y-3">
+        <h2 className="text-section-title">Serviços técnicos</h2>
+        {!canRequest && (
+          <p className="text-sm text-muted-foreground">
+            Para solicitar uma proposta, peça a um administrador do escritório que libere essa
+            permissão.
+          </p>
+        )}
+        {loadingCatalog ? (
+          <p role="status">Carregando serviços…</p>
+        ) : catalogError ? (
+          <p role="alert">
+            Não foi possível carregar os serviços.{" "}
+            <Button variant="link" onClick={() => void reloadCatalog()}>
+              Tentar novamente
+            </Button>
+          </p>
+        ) : !catalog.length ? (
+          <p>Nenhum serviço disponível no momento.</p>
+        ) : (
+          <ul className="divide-y divide-border border-y border-border">
+            {catalog.map((s) => {
+              const Icon = ICONS[s.icon] ?? Briefcase;
+              return (
+                <li key={s.slug} className="flex items-start gap-3 py-5 sm:gap-4">
+                  <Icon className="mt-0.5 size-5 shrink-0 text-[var(--jm-action)]" aria-hidden />
+                  <div className="flex min-w-0 flex-1 flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
+                    <div className="max-w-3xl">
+                      <h3 className="text-[15px] font-semibold">{s.title}</h3>
+                      <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+                        {s.description}
+                      </p>
+                    </div>
+                    {canRequest && (
+                      <Link
+                        className="inline-flex min-h-11 shrink-0 items-center gap-2 text-sm font-semibold text-[var(--jm-action)] hover:underline"
+                        aria-label={`Solicitar proposta de ${s.title}`}
+                        to="/contratar-b2b/solicitar"
+                        search={{ service: s.slug }}
+                      >
+                        Solicitar proposta <ArrowRight className="size-4" />
+                      </Link>
+                    )}
                   </div>
-                  <CardTitle className="text-base">{s.title}</CardTitle>
-                </CardHeader>
-                <CardContent className="flex-1 flex flex-col justify-between gap-4">
-                  <p className="text-sm text-muted-foreground">{s.description}</p>
-                  <Button asChild size="sm" className="w-full">
-                    <Link
-                      to="/contratar-b2b/solicitar"
-                      search={{ service: s.slug }}
-                    >
-                      Solicitar orçamento
-                      <ArrowRight className="ml-2 h-4 w-4" />
-                    </Link>
-                  </Button>
-                </CardContent>
-              </Card>
-            );
-          })}
-        </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </section>
 
       <Separator />
@@ -194,7 +212,7 @@ function HireB2bIndex() {
         <div>
           <h2 className="text-lg font-semibold">Minhas solicitações</h2>
           <p className="text-sm text-muted-foreground">
-            Acompanhe o status das contratações que você abriu junto à B2B.
+            Acompanhe os pedidos de proposta que você enviou à B2B neste escritório.
           </p>
         </div>
 
@@ -235,12 +253,7 @@ function HireB2bIndex() {
               </SelectContent>
             </Select>
             {hasFilter && (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={clearFilters}
-                className="sm:w-auto"
-              >
+              <Button variant="ghost" size="sm" onClick={clearFilters} className="sm:w-auto">
                 <X className="mr-1 h-4 w-4" />
                 Limpar
               </Button>
@@ -255,10 +268,19 @@ function HireB2bIndex() {
           </div>
         )}
 
-        {mine.length === 0 ? (
+        {loadingMine ? (
+          <p role="status">Carregando solicitações…</p>
+        ) : mineError ? (
+          <p role="alert">
+            Não foi possível carregar as solicitações.{" "}
+            <Button variant="link" onClick={() => void reloadMine()}>
+              Tentar novamente
+            </Button>
+          </p>
+        ) : mine.length === 0 ? (
           <Card>
             <CardContent className="p-8 text-center text-sm text-muted-foreground">
-              Você ainda não abriu solicitações. Escolha um serviço acima para começar.
+              Você ainda não enviou solicitações neste escritório.
             </CardContent>
           </Card>
         ) : filtered.length === 0 ? (

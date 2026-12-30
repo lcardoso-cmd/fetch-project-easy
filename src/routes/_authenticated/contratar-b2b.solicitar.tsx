@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { z } from "zod";
 import { toast } from "sonner";
 import { ArrowLeft } from "lucide-react";
@@ -17,6 +17,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useAccess } from "@/hooks/use-access";
 import { useAuth } from "@/hooks/use-auth";
 import {
   listB2bCatalog,
@@ -41,6 +42,15 @@ const MAX_SIZE = 250 * 1024 * 1024;
 const MAX_FILES = 8;
 
 function HireB2bRequestForm() {
+  const { user } = useAuth();
+  const { organization } = useAccess();
+  const { case_id, service } = Route.useSearch();
+  if (!user || !organization) return <p role="status">Carregando escritório…</p>;
+  const key = JSON.stringify([user.id, organization.id, case_id, service]);
+  return <RequestForm key={key} draftKey={`b2b-request-draft:${key}`} />;
+}
+
+function RequestForm({ draftKey }: { draftKey: string }) {
   const search = Route.useSearch();
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -54,11 +64,6 @@ function HireB2bRequestForm() {
     queryKey: ["b2b-catalog"],
     queryFn: () => catalogFn(),
   });
-
-  const draftKey = useMemo(
-    () => `b2b-request-draft:${search.case_id ?? "no-case"}`,
-    [search.case_id],
-  );
 
   const savedDraft = useMemo(() => {
     if (typeof window === "undefined") return null;
@@ -81,9 +86,7 @@ function HireB2bRequestForm() {
 
   // Rascunho salvo tem prioridade — preserva o que o usuário editou ao voltar
   // e reenviar. URL prefill (vindo do CTA) só preenche campos vazios.
-  const [serviceSlug, setServiceSlug] = useState(
-    savedDraft?.serviceSlug || search.service || "",
-  );
+  const [serviceSlug, setServiceSlug] = useState(savedDraft?.serviceSlug || search.service || "");
   const [title, setTitle] = useState(savedDraft?.title || search.title || "");
   const [description, setDescription] = useState(
     savedDraft?.description || search.description || "",
@@ -104,26 +107,29 @@ function HireB2bRequestForm() {
 
   // Ação manual para reaplicar o template do CTA (contexto do parecer),
   // caso o usuário queira descartar o rascunho e voltar ao pré-preenchido.
-  const applyPrefillFromUrl = () => {
+  const applyPrefillFromUrl = useCallback(() => {
     if (search.service) setServiceSlug(search.service);
     if (search.title) setTitle(search.title);
     if (search.description) setDescription(search.description);
-    toast.success("Template do parecer reaplicado");
-  };
-
+    toast.success("Dados da solicitação reaplicados");
+  }, [search.service, search.title, search.description]);
 
   // Persist draft on any change (debounced via microtask via effect deps).
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const hasAny =
-      serviceSlug || title || description || deadline || phone ||
-      urgency !== "normal";
+    const hasAny = serviceSlug || title || description || deadline || phone || urgency !== "normal";
     try {
       if (hasAny) {
         window.sessionStorage.setItem(
           draftKey,
           JSON.stringify({
-            serviceSlug, title, description, urgency, deadline, email, phone,
+            serviceSlug,
+            title,
+            description,
+            urgency,
+            deadline,
+            email,
+            phone,
           }),
         );
       } else {
@@ -139,7 +145,12 @@ function HireB2bRequestForm() {
     if (noticeShown.current) return;
     if (!catalog.length) return;
     const hasDraft = Boolean(
-      savedDraft && (savedDraft.description || savedDraft.title || savedDraft.serviceSlug),
+      savedDraft &&
+      (savedDraft.description ||
+        savedDraft.title ||
+        savedDraft.phone ||
+        savedDraft.deadline ||
+        savedDraft.serviceSlug !== search.service),
     );
     const hasPrefill = Boolean(search.service && search.description);
 
@@ -148,9 +159,7 @@ function HireB2bRequestForm() {
       toast.info("Rascunho restaurado", {
         description:
           "Recuperamos os dados que você havia preenchido. Arquivos anexados precisam ser selecionados novamente.",
-        action: hasPrefill
-          ? { label: "Usar template", onClick: applyPrefillFromUrl }
-          : undefined,
+        action: hasPrefill ? { label: "Usar template", onClick: applyPrefillFromUrl } : undefined,
         duration: 8000,
       });
       return;
@@ -179,6 +188,7 @@ function HireB2bRequestForm() {
         return;
       }
 
+      if (search.service && !search.title && !search.description && !search.case_id) return;
       if (missing.length > 0) {
         noticeShown.current = true;
         toast.warning("Solicitação parcialmente pré-preenchida", {
@@ -196,12 +206,15 @@ function HireB2bRequestForm() {
           : "Serviço e contexto já foram preenchidos. Ajuste os detalhes antes de enviar.",
       });
     }
-  }, [catalog, search.service, search.title, search.description, search.case_id, savedDraft]);
-
-
-
-
-
+  }, [
+    catalog,
+    search.service,
+    search.title,
+    search.description,
+    search.case_id,
+    savedDraft,
+    applyPrefillFromUrl,
+  ]);
 
   const handleFiles = (list: FileList | null) => {
     if (!list) return;
@@ -276,9 +289,10 @@ function HireB2bRequestForm() {
       toast.success("Solicitação enviada à B2B");
       try {
         window.sessionStorage.removeItem(draftKey);
-      } catch { /* ignore */ }
+      } catch {
+        /* ignore */
+      }
       navigate({ to: "/contratar-b2b/$requestId", params: { requestId: created.id } });
-
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Falha ao enviar solicitação");
     } finally {
@@ -288,20 +302,16 @@ function HireB2bRequestForm() {
 
   return (
     <div className="max-w-3xl space-y-6">
-      <Button
-        variant="ghost"
-        size="sm"
-        onClick={() => navigate({ to: "/contratar-b2b" })}
-      >
+      <Button variant="ghost" size="sm" onClick={() => navigate({ to: "/contratar-b2b" })}>
         <ArrowLeft className="mr-2 h-4 w-4" />
         Voltar ao catálogo
       </Button>
 
       <div className="space-y-1">
-        <h1 className="text-2xl font-bold tracking-tight">Nova solicitação B2B</h1>
+        <h1 className="text-2xl font-bold tracking-tight">Solicitar proposta à B2B</h1>
         <p className="text-sm text-muted-foreground">
-          Descreva sua demanda. A equipe da B2B retorna com um plano de trabalho e
-          proposta comercial.
+          Descreva sua demanda. A equipe da B2B retorna com um plano de trabalho e proposta
+          comercial.
         </p>
       </div>
 
@@ -333,9 +343,7 @@ function HireB2bRequestForm() {
               </p>
             )}
             {selectedService && (
-              <p className="text-xs text-muted-foreground">
-                {selectedService.description}
-              </p>
+              <p className="text-xs text-muted-foreground">{selectedService.description}</p>
             )}
           </div>
 
@@ -346,7 +354,9 @@ function HireB2bRequestForm() {
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Ex.: Parecer contábil em ação de apuração de haveres"
               aria-invalid={title.trim().length < 3}
-              className={title.trim().length < 3 ? "border-destructive focus-visible:ring-destructive" : ""}
+              className={
+                title.trim().length < 3 ? "border-destructive focus-visible:ring-destructive" : ""
+              }
             />
             {title.trim().length < 3 && (
               <p className="text-xs text-destructive" role="alert">
@@ -354,7 +364,6 @@ function HireB2bRequestForm() {
               </p>
             )}
           </div>
-
 
           <div className="space-y-2">
             <Label>Descrição da demanda *</Label>
@@ -369,10 +378,7 @@ function HireB2bRequestForm() {
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
               <Label>Urgência</Label>
-              <Select
-                value={urgency}
-                onValueChange={(v) => setUrgency(v as typeof urgency)}
-              >
+              <Select value={urgency} onValueChange={(v) => setUrgency(v as typeof urgency)}>
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
@@ -385,11 +391,7 @@ function HireB2bRequestForm() {
             </div>
             <div className="space-y-2">
               <Label>Prazo desejado</Label>
-              <Input
-                type="date"
-                value={deadline}
-                onChange={(e) => setDeadline(e.target.value)}
-              />
+              <Input type="date" value={deadline} onChange={(e) => setDeadline(e.target.value)} />
             </div>
           </div>
         </CardContent>
@@ -403,11 +405,7 @@ function HireB2bRequestForm() {
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
               <Label>E-mail *</Label>
-              <Input
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-              />
+              <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
             </div>
             <div className="space-y-2">
               <Label>Telefone</Label>
@@ -427,14 +425,10 @@ function HireB2bRequestForm() {
         </CardHeader>
         <CardContent className="space-y-3">
           <p className="text-sm text-muted-foreground">
-            Até {MAX_FILES} arquivos, 250 MB cada. Petições, contratos, laudos ou
-            planilhas que ajudem a equipe a dimensionar o trabalho.
+            Até {MAX_FILES} arquivos, 250 MB cada. Petições, contratos, laudos ou planilhas que
+            ajudem a equipe a dimensionar o trabalho.
           </p>
-          <Input
-            type="file"
-            multiple
-            onChange={(e) => handleFiles(e.target.files)}
-          />
+          <Input type="file" multiple onChange={(e) => handleFiles(e.target.files)} />
           {files.length > 0 && (
             <ul className="text-sm space-y-1">
               {files.map((f, i) => (
@@ -457,7 +451,13 @@ function HireB2bRequestForm() {
         </CardContent>
       </Card>
 
-      <div className="flex justify-end gap-2">
+      <p className="text-sm leading-relaxed text-muted-foreground">
+        Ao enviar, você compartilha com a B2B Consulting os dados da solicitação e os anexos
+        selecionados.
+        {search.case_id && " A solicitação inclui a referência ao caso."} Confira se tem autorização
+        para compartilhar esse material. O envio não formaliza a contratação.
+      </p>
+      <div className="flex flex-wrap justify-end gap-2">
         <Button
           variant="ghost"
           onClick={() => navigate({ to: "/contratar-b2b" })}

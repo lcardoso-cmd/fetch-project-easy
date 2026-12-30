@@ -18,7 +18,6 @@ import { ErrorFallback } from "@/components/errors/error-fallback";
 import { GlobalErrorBoundary } from "@/components/errors/global-error-boundary";
 import { UploadManagerProvider } from "@/components/documents/upload-manager";
 
-
 function NotFoundComponent() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
@@ -42,9 +41,14 @@ function NotFoundComponent() {
 }
 
 function ErrorComponent({ error, reset }: { error: unknown; reset: () => void }) {
-  return <ErrorFallback error={error instanceof Error ? error : new Error(String(error))} reset={reset} boundary="tanstack_root_error_component" />;
+  return (
+    <ErrorFallback
+      error={error instanceof Error ? error : new Error(String(error))}
+      reset={reset}
+      boundary="tanstack_root_error_component"
+    />
+  );
 }
-
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   head: () => ({
@@ -53,19 +57,37 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { name: "google-site-verification", content: "p3ExxCrmwEsSNVlYERSKycUlGwJJm3BL7AaCzNGUWJU" },
       { title: "JurisMind AI — transforme cada caso em um agente de IA que trabalha para você" },
-      { name: "description", content: "Cada caso ganha um agente de IA que conhece os autos, executa tarefas e apoia o advogado do início à entrega." },
+      {
+        name: "description",
+        content:
+          "Cada caso ganha um agente de IA que conhece os autos, executa tarefas e apoia o advogado do início à entrega.",
+      },
       { name: "author", content: "B2B | JurisMind AI" },
       { property: "og:site_name", content: "JurisMind AI" },
       { property: "og:type", content: "website" },
-      { property: "og:title", content: "JurisMind AI — transforme cada caso em um agente de IA que trabalha para você" },
-      { property: "og:description", content: "Cada caso ganha um agente de IA que conhece os autos, executa tarefas e apoia o advogado do início à entrega." },
+      {
+        property: "og:title",
+        content: "JurisMind AI — transforme cada caso em um agente de IA que trabalha para você",
+      },
+      {
+        property: "og:description",
+        content:
+          "Cada caso ganha um agente de IA que conhece os autos, executa tarefas e apoia o advogado do início à entrega.",
+      },
       { property: "og:image", content: OG_IMAGE_URL },
       { property: "og:image:width", content: "1200" },
       { property: "og:image:height", content: "630" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:site", content: "@JurisMind" },
-      { name: "twitter:title", content: "JurisMind AI — transforme cada caso em um agente de IA que trabalha para você" },
-      { name: "twitter:description", content: "Cada caso ganha um agente de IA que conhece os autos, executa tarefas e apoia o advogado do início à entrega." },
+      {
+        name: "twitter:title",
+        content: "JurisMind AI — transforme cada caso em um agente de IA que trabalha para você",
+      },
+      {
+        name: "twitter:description",
+        content:
+          "Cada caso ganha um agente de IA que conhece os autos, executa tarefas e apoia o advogado do início à entrega.",
+      },
       { name: "twitter:image", content: OG_IMAGE_URL },
     ],
     links: [
@@ -77,7 +99,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       {
         rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Manrope:wght@400;500;600;700&display=swap",
+        href: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap",
       },
     ],
     scripts: [
@@ -112,12 +134,12 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function RootShell({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="pt-BR">
       <head>
         <HeadContent />
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=localStorage.getItem('jurismind-theme')||'system';var d=t==='dark'||(t==='system'&&window.matchMedia('(prefers-color-scheme: dark)').matches);var r=document.documentElement;if(d)r.classList.add('dark');r.style.colorScheme=d?'dark':'light';}catch(e){}})();`,
+            __html: `(function(){try{var t=localStorage.getItem('jurismind-theme')||'light';var d=t==='dark'||(t==='system'&&window.matchMedia('(prefers-color-scheme: dark)').matches);var r=document.documentElement;if(d)r.classList.add('dark');r.style.colorScheme=d?'dark':'light';}catch(e){}})();`,
           }}
         />
       </head>

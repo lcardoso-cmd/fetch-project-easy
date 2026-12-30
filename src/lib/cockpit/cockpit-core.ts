@@ -69,7 +69,7 @@ export interface PriorityItem {
   ownerName: string | null;
   /** ISO da data/hora relevante (vencimento, início do evento, envio). */
   at: string | null;
-  state: "overdue" | "today" | "failed" | "upcoming" | "processing" | "open";
+  state: "overdue" | "today" | "failed" | "upcoming" | "processing" | "queued" | "open";
   priority: string | null;
   reason: string | null;
   score: number;
@@ -123,14 +123,17 @@ export function isDueTodayTask(t: CoreTask, now: Date): boolean {
 }
 
 export function isFailedDocument(d: CoreDocument): boolean {
-  return d.processing_status === "error" || d.processing_status === "split_failed";
+  return (
+    d.processing_status.startsWith("error:") ||
+    d.processing_status === "error" ||
+    d.processing_status === "split_failed"
+  );
 }
 
 export function isProcessingDocument(d: CoreDocument): boolean {
   return (
-    d.processing_status !== "ready" &&
-    d.processing_status !== "error" &&
-    d.processing_status !== "split_failed"
+    !isFailedDocument(d) &&
+    !["ready", "paused", "empty", "partial", "cancelled"].includes(d.processing_status)
   );
 }
 
@@ -208,6 +211,7 @@ function stateScore(state: PriorityItem["state"]): number {
       return 80;
     case "upcoming":
       return 50;
+    case "queued":
     case "processing":
       return 20;
     default:
@@ -288,7 +292,11 @@ export function buildPriorities(input: {
   for (const d of documents) {
     if (!isFailedDocument(d) && !isProcessingDocument(d)) continue;
     const failed = isFailedDocument(d);
-    const state: PriorityItem["state"] = failed ? "failed" : "processing";
+    const state: PriorityItem["state"] = failed
+      ? "failed"
+      : ["queued", "pending"].includes(d.processing_status)
+        ? "queued"
+        : "processing";
     items.push({
       id: `document-${d.id}`,
       kind: "document",
@@ -300,7 +308,7 @@ export function buildPriorities(input: {
       at: d.created_at,
       state,
       priority: null,
-      reason: d.error_message ?? null,
+      reason: failed ? (d.error_message ?? null) : null,
       score: stateScore(state),
       updatedAt: d.created_at,
     });
@@ -344,13 +352,17 @@ export function rankCases(input: {
       const caseDocs = documents.filter((d) => d.case_id === c.id);
       const processing = caseDocs.filter(isProcessingDocument).length;
       const failed = caseDocs.filter(isFailedDocument).length;
-      const lastDoc = caseDocs
-        .map((d) => d.created_at)
-        .filter((x): x is string => !!x)
-        .sort()
-        .at(-1) ?? null;
+      const lastDoc =
+        caseDocs
+          .map((d) => d.created_at)
+          .filter((x): x is string => !!x)
+          .sort()
+          .at(-1) ?? null;
       const lastActivityAt =
-        [c.updated_at, lastDoc].filter((x): x is string => !!x).sort().at(-1) ?? null;
+        [c.updated_at, lastDoc]
+          .filter((x): x is string => !!x)
+          .sort()
+          .at(-1) ?? null;
 
       let score = 0;
       if (overdue > 0) score += 100 + Math.min(overdue, 5);
@@ -450,5 +462,8 @@ export function normalizeTitle(title: string): string {
   if (upper / letters.length < 0.85) return title;
   return title
     .toLocaleLowerCase("pt-BR")
-    .replace(/(^|[\s(["'\-/])(\p{L})/gu, (_m, p1: string, p2: string) => p1 + p2.toLocaleUpperCase("pt-BR"));
+    .replace(
+      /(^|[\s(["'\-/])(\p{L})/gu,
+      (_m, p1: string, p2: string) => p1 + p2.toLocaleUpperCase("pt-BR"),
+    );
 }

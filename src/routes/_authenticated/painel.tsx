@@ -3,7 +3,14 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
-import { PageHeader } from "@/components/page-header";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+} from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -20,6 +27,11 @@ import {
   BrainCircuit,
   CalendarClock,
   CalendarPlus,
+  ChevronDown,
+  ChevronRight,
+  ArrowUpRight,
+  ListFilter,
+  Check,
   CheckCircle2,
   ClipboardCheck,
   ClipboardList,
@@ -51,7 +63,9 @@ export const Route = createFileRoute("/_authenticated/painel")({
       .object({
         next: z.string().optional(),
         escopo: z.enum(["meu", "escritorio"]).optional(),
-        foco: z.enum(["tudo", "prazos", "tarefas", "documentos"]).optional(),
+        foco: z
+          .enum(["tudo", "prazos", "tarefas", "documentos", "hoje", "atrasadas", "falhas"])
+          .optional(),
       })
       .parse(s),
   component: HomePage,
@@ -85,18 +99,11 @@ const KIND_ICON = {
   document: FileText,
 } as const;
 
-const STATE_TEXT: Record<PriorityItem["state"], string> = {
-  overdue: "Atrasado",
-  today: "Hoje",
-  failed: "Falha na leitura",
-  upcoming: "Próximo",
-  processing: "Em leitura",
-  open: "Aberto",
-};
-
 function HomePage() {
   const navigate = useNavigate();
   const qc = useQueryClient();
+  const [create, setCreate] = useState<"document" | "task" | "event" | null>(null);
+  const [expanded, setExpanded] = useState(false);
   const { next, escopo, foco } = Route.useSearch();
   const { hasOrgPermission, hasPlatformRole, isLoading: accessLoading } = useAccess();
 
@@ -126,6 +133,16 @@ function HomePage() {
 
   const scope = escopo === "escritorio" ? "org" : "mine";
   const filter = foco ?? "tudo";
+  const labels = {
+    tudo: "Todas",
+    prazos: "Prazos",
+    tarefas: "Tarefas",
+    documentos: "Documentos",
+    hoje: "Hoje",
+    atrasadas: "Atrasadas",
+    falhas: "Falhas",
+  };
+  useEffect(() => setExpanded(false), [filter, scope]);
 
   const cockpitFn = useServerFn(getCockpit);
   const getCasesFn = useServerFn(getCases);
@@ -145,10 +162,7 @@ function HomePage() {
   const { data: team = [] } = useQuery({ queryKey: ["org-members"], queryFn: () => teamFn() });
 
   const assignees = useMemo(() => team.map((m) => ({ id: m.id, name: m.name })), [team]);
-  const caseOptions = useMemo(
-    () => cases.map((c) => ({ id: c.id, title: c.title })),
-    [cases],
-  );
+  const caseOptions = useMemo(() => cases.map((c) => ({ id: c.id, title: c.title })), [cases]);
 
   const refresh = () => {
     void qc.invalidateQueries({ queryKey: ["cockpit"] });
@@ -162,7 +176,7 @@ function HomePage() {
       replace: true,
     });
 
-  const setFilter = (value: "tudo" | "prazos" | "tarefas" | "documentos") =>
+  const setFilter = (value: keyof typeof labels) =>
     navigate({ to: "/painel", search: (prev) => ({ ...prev, foco: value }), replace: true });
 
   // Visão do escritório só existe quando o servidor confirma a permissão.
@@ -174,8 +188,12 @@ function HomePage() {
   }, [data, escopo, navigate]);
 
   const priorities = (data?.priorities ?? []).filter((p) => {
+    if (filter === "hoje") return p.state === "today";
+    if (filter === "atrasadas") return p.kind === "task" && p.state === "overdue";
+    if (filter === "falhas") return p.kind === "document" && p.state === "failed";
     if (filter === "tudo") return true;
-    if (filter === "prazos") return p.kind === "event";
+    if (filter === "prazos")
+      return p.kind === "event" || (p.kind === "task" && p.state === "today");
     if (filter === "tarefas") return p.kind === "task";
     return p.kind === "document";
   });
@@ -202,7 +220,7 @@ function HomePage() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-[1440px] space-y-6">
+    <div className="jm-day mx-auto w-full max-w-[1350px] space-y-5 sm:space-y-7">
       {pendingReturn && !canReturn ? (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-500/40 bg-amber-500/10 p-4 text-sm">
           <div>
@@ -219,96 +237,136 @@ function HomePage() {
         </div>
       ) : null}
 
-      <PageHeader
-        title={scope === "org" ? "Visão do escritório" : "Meu painel"}
-        subtitle={new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "America/Sao_Paulo" })}
-        actions={hasOrgPermission("ai.use") &&
-          <Button asChild className="min-h-10">
-            <Link to="/assistente">
-              <BrainCircuit className="mr-2 h-4 w-4" /> Perguntar à JurisMind
-            </Link>
-          </Button>
-        }
-      />
-
-      {/* Ações secundárias + escopo */}
-      <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-row sm:flex-wrap sm:items-center [&_button]:w-full sm:[&_button]:w-auto [&_svg]:shrink-0 [&_button]:whitespace-normal sm:[&_button]:whitespace-nowrap">
-        {hasOrgPermission("cases.create") && <Button variant="outline" size="sm" className="min-h-10" asChild>
-          <Link to="/assistencias/nova">
-            <Plus className="mr-2 h-4 w-4" /> Novo caso
-          </Link>
-        </Button>}
-        {hasOrgPermission("documents.upload") && <UploadCasePicker cases={caseOptions} />}
-
-        <AddTaskDialog
-          assignees={assignees}
+      <header className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h1 className="text-page-title">
+            {canViewOrg ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    type="button"
+                    className="inline-flex min-h-10 items-center gap-2 font-semibold tracking-tight"
+                    aria-label="Alternar visão do painel"
+                  >
+                    {scope === "org" ? "Escritório" : "Meu dia"}
+                    <ChevronDown className="size-4 text-muted-foreground" />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" className="w-48">
+                  <DropdownMenuRadioGroup
+                    value={scope}
+                    onValueChange={(v) => setScope(v === "org" ? "org" : "mine")}
+                  >
+                    <DropdownMenuRadioItem className="min-h-11" value="mine">
+                      Meu dia
+                    </DropdownMenuRadioItem>
+                    <DropdownMenuRadioItem className="min-h-11" value="org">
+                      Escritório
+                    </DropdownMenuRadioItem>
+                  </DropdownMenuRadioGroup>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : (
+              "Meu dia"
+            )}
+          </h1>
+          <p className="text-[13px] text-muted-foreground first-letter:uppercase sm:text-sm">
+            {new Date().toLocaleDateString("pt-BR", {
+              weekday: "long",
+              day: "numeric",
+              month: "long",
+              timeZone: "America/Sao_Paulo",
+            })}
+          </p>
+        </div>
+        <div className="flex items-center gap-3">
+          {hasOrgPermission("ai.use") && (
+            <Button asChild variant="ghost" className="hidden lg:inline-flex">
+              <Link to="/assistente">
+                <BrainCircuit /> Consultar IA
+              </Link>
+            </Button>
+          )}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button className="h-11 gap-2 px-4">
+                <Plus strokeWidth={2.2} /> Novo
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent
+              align="end"
+              sideOffset={8}
+              className="w-56 rounded-md p-1.5 shadow-sm [&_[role=menuitem]]:min-h-11 [&_[role=menuitem]]:cursor-pointer [&_[role=menuitem]]:gap-3 [&_[role=menuitem]]:rounded-lg"
+            >
+              {hasOrgPermission("cases.create") && (
+                <DropdownMenuItem asChild>
+                  <Link to="/assistencias/nova">
+                    <FolderKanban /> Novo caso
+                  </Link>
+                </DropdownMenuItem>
+              )}
+              {hasOrgPermission("documents.upload") && (
+                <DropdownMenuItem onSelect={() => setCreate("document")}>
+                  <Upload /> Enviar documentos
+                </DropdownMenuItem>
+              )}
+              <DropdownMenuItem onSelect={() => setCreate("task")}>
+                <ClipboardCheck /> Criar tarefa
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setCreate("event")}>
+                <CalendarPlus /> Criar evento
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      </header>
+      {hasOrgPermission("documents.upload") && (
+        <UploadCasePicker
           cases={caseOptions}
-          onCreate={async (p) => {
-            try {
-              await createTaskFn({
-                data: {
-                  title: p.title,
-                  status: p.status,
-                  due_date: p.due_date,
-                  assigned_to_user_id: p.assigned_to_user_id,
-                  case_id: p.case_id ?? null,
-                  priority: "medium",
-                },
-              });
-              refresh();
-              toast.success("Tarefa criada");
-            } catch (e) {
-              toast.error(e instanceof Error ? e.message : "Erro ao criar tarefa");
-            }
-          }}
-        >
-          <Button variant="outline" size="sm" className="min-h-10">
-            <ClipboardCheck className="mr-2 h-4 w-4" /> Criar tarefa
-          </Button>
-        </AddTaskDialog>
-        <AddEventDialog cases={caseOptions}>
-          <Button variant="outline" size="sm" className="min-h-10">
-            <CalendarPlus className="mr-2 h-4 w-4" /> Criar evento
-          </Button>
-        </AddEventDialog>
-
-        {canViewOrg ? (
-          <div
-            role="group"
-            aria-label="Escopo do painel"
-            className="col-span-2 grid w-full grid-cols-2 rounded-lg bg-surface-3 p-1 sm:ml-auto sm:flex sm:w-auto"
-          >
-            <button
-              type="button"
-              onClick={() => setScope("mine")}
-              aria-pressed={scope === "mine"}
-              className={cn(
-                "min-h-9 whitespace-nowrap rounded-[5px] px-3 text-sm font-medium",
-                scope === "mine" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground",
-              )}
-            >
-              Meu trabalho
-            </button>
-            <button
-              type="button"
-              onClick={() => setScope("org")}
-              aria-pressed={scope === "org"}
-              className={cn(
-                "min-h-9 whitespace-nowrap rounded-[5px] px-3 text-sm font-medium",
-                scope === "org" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground",
-              )}
-            >
-              Escritório
-            </button>
-          </div>
-        ) : null}
-
-      </div>
+          open={create === "document"}
+          setOpen={(v) => setCreate(v ? "document" : null)}
+          canCreate={hasOrgPermission("cases.create")}
+        />
+      )}
+      <AddTaskDialog
+        open={create === "task"}
+        onOpenChange={(v) => setCreate(v ? "task" : null)}
+        assignees={assignees}
+        cases={caseOptions}
+        onCreate={async (p) => {
+          try {
+            await createTaskFn({
+              data: {
+                title: p.title,
+                status: p.status,
+                due_date: p.due_date,
+                assigned_to_user_id: p.assigned_to_user_id,
+                case_id: p.case_id ?? null,
+                priority: "medium",
+              },
+            });
+            refresh();
+            toast.success("Tarefa criada");
+          } catch (e) {
+            toast.error(e instanceof Error ? e.message : "Erro ao criar tarefa");
+          }
+        }}
+      />
+      <AddEventDialog
+        open={create === "event"}
+        onOpenChange={(v) => setCreate(v ? "event" : null)}
+        cases={caseOptions}
+      />
 
       {cockpitQuery.isError ? (
         <div className="rounded-lg border border-destructive/40 bg-destructive/5 p-4 text-sm">
           <p className="font-medium">Não foi possível carregar o painel.</p>
-          <Button size="sm" variant="outline" className="mt-3" onClick={() => cockpitQuery.refetch()}>
+          <Button
+            size="sm"
+            variant="outline"
+            className="mt-3"
+            onClick={() => cockpitQuery.refetch()}
+          >
             Tentar novamente
           </Button>
         </div>
@@ -316,29 +374,32 @@ function HomePage() {
 
       {/* Indicadores */}
       {cockpitQuery.isError ? null : cockpitQuery.isLoading || !data ? (
-        <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border lg:grid-cols-4">
+        <div className="jm-stats">
           {[0, 1, 2, 3].map((i) => (
             <Skeleton key={i} className="h-[76px] w-full rounded-lg" />
           ))}
         </div>
       ) : (
-        <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border lg:grid-cols-4">
+        <div className="jm-stats">
           <Indicator
             label="Prazos de hoje"
+            short="Hoje"
             value={data.indicators.deadlinesToday}
             icon={CalendarClock}
             tone={data.indicators.deadlinesToday > 0 ? "attention" : "neutral"}
-            onClick={() => setFilter("prazos")}
+            onClick={() => setFilter("hoje")}
           />
           <Indicator
             label="Tarefas atrasadas"
+            short="Atrasadas"
             value={data.indicators.overdueTasks}
             icon={AlertTriangle}
             tone={data.indicators.overdueTasks > 0 ? "danger" : "neutral"}
-            onClick={() => setFilter("tarefas")}
+            onClick={() => setFilter("atrasadas")}
           />
           <Indicator
             label="Tarefas abertas"
+            short="Abertas"
             value={data.indicators.openTasks}
             icon={ClipboardList}
             tone="neutral"
@@ -347,188 +408,231 @@ function HomePage() {
           />
           <Indicator
             label="Documentos com falha"
+            short="Falhas"
             value={data.indicators.failedDocuments}
             icon={FileText}
             tone={data.indicators.failedDocuments > 0 ? "danger" : "neutral"}
-            onClick={() => setFilter("documentos")}
+            onClick={() => setFilter("falhas")}
           />
         </div>
       )}
 
-      {/* Prioridades + Agenda */}
-      <div className="grid gap-6 lg:grid-cols-12">
-        <section className="min-w-0 space-y-3 lg:col-span-8">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="font-heading text-section-title">Prioridades</h2>
-            <div role="group" aria-label="Filtrar prioridades" className="flex flex-wrap gap-1">
-              {(["tudo", "prazos", "tarefas", "documentos"] as const).map((f) => (
-                <button
-                  key={f}
-                  type="button"
-                  onClick={() => setFilter(f)}
-                  aria-pressed={filter === f}
-                  className={cn(
-                    "min-h-9 rounded-md border px-3 text-sm font-medium capitalize",
-                    filter === f
-                      ? "border-primary bg-primary/10 text-foreground"
-                      : "border-border text-muted-foreground hover:text-foreground",
-                  )}
-                >
-                  {f}
-                </button>
-              ))}
-            </div>
-          </div>
+      {!cockpitQuery.isError && (
+        <div className="grid gap-6 xl:grid-cols-[minmax(0,1.55fr)_minmax(20rem,1fr)] xl:items-start">
+          <section className="jm-list" aria-labelledby="priorities">
+            <header>
+              <h2 id="priorities">Prioridades</h2>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    type="button"
+                    aria-label={`Filtrar prioridades · ${labels[filter]}`}
+                    className="inline-flex min-h-11 items-center gap-2 text-[13px] font-medium text-muted-foreground hover:text-foreground"
+                  >
+                    <ListFilter className="size-4" /> {labels[filter]}
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="min-w-44 rounded-xl">
+                  <DropdownMenuRadioGroup
+                    value={filter}
+                    onValueChange={(v) => setFilter(v as typeof filter)}
+                  >
+                    {(Object.keys(labels) as Array<keyof typeof labels>).map((f) => (
+                      <DropdownMenuRadioItem className="min-h-11" key={f} value={f}>
+                        {labels[f]}
+                      </DropdownMenuRadioItem>
+                    ))}
+                  </DropdownMenuRadioGroup>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </header>
 
-          {cockpitQuery.isError ? null : cockpitQuery.isLoading || !data ? (
-            <div className="space-y-2">
-              {[0, 1, 2, 3, 4].map((i) => (
-                <Skeleton key={i} className="h-16 w-full rounded-lg" />
-              ))}
-            </div>
-          ) : priorities.length === 0 ? (
-            <p className="rounded-lg border border-border bg-card px-4 py-3 text-base text-muted-foreground">
-              Nenhuma pendência urgente no momento.
-            </p>
-          ) : (
-            <ul className="divide-y divide-border rounded-lg border border-border bg-card">
-              {priorities.map((item) => {
-                const Icon = KIND_ICON[item.kind];
-                const danger = item.state === "overdue" || item.state === "failed";
-                return (
-                  <li key={item.id} className="flex flex-wrap items-start gap-3 p-4 sm:flex-nowrap">
-                    <Icon
-                      className={cn(
-                        "mt-0.5 h-4 w-4 shrink-0",
-                        danger ? "text-destructive" : "text-muted-foreground",
-                      )}
-                      aria-hidden
-                    />
-                    <div className="min-w-0 flex-1">
-                      <p
-                        className="line-clamp-2 text-base font-medium [overflow-wrap:anywhere]"
-                        title={typeof item.title === "string" ? item.title : undefined}
-                      >
-                        {item.title}
-                      </p>
-                      <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
-                        <span>{KIND_LABEL[item.kind]}</span>
-                        <span
-                          className={cn("font-medium", danger ? "text-destructive" : undefined)}
-                        >
-                          · {STATE_TEXT[item.state]}
-                        </span>
-                        {item.at ? <span>· {dateLabel(item.at, item.kind !== "task")}</span> : null}
+            {!data ? (
+              <Skeleton className="h-36" />
+            ) : !priorities.length ? (
+              <p className="jm-empty">
+                {filter === "tudo" ? "Nenhuma prioridade pendente." : "Nenhum item neste filtro."}
+              </p>
+            ) : (
+              <ul>
+                {priorities.slice(0, expanded ? undefined : 4).map((item) => {
+                  const Icon = KIND_ICON[item.kind];
+                  const danger = item.state === "overdue" || item.state === "failed";
+                  const when = item.at ? dateLabel(item.at, item.kind !== "task") : null;
+                  return (
+                    <li key={item.id} className="flex items-center gap-3">
+                      <div className="min-w-0 flex-1">
+                        <div className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] font-semibold leading-5">
+                          <span
+                            className={cn(
+                              "inline-flex items-center gap-1.5",
+                              danger ? "text-destructive" : "text-muted-foreground",
+                            )}
+                          >
+                            <Icon className="size-3.5" />
+                            {item.state === "overdue"
+                              ? "Em atraso"
+                              : item.state === "today"
+                                ? "Hoje"
+                                : item.state === "failed"
+                                  ? "Falha na leitura"
+                                  : item.state === "queued"
+                                    ? "Na fila"
+                                    : item.state === "processing"
+                                      ? "Em processamento"
+                                      : KIND_LABEL[item.kind]}
+                          </span>
+                          {when && when !== "Hoje" && (
+                            <span className="font-medium text-muted-foreground">
+                              {when.replace(/^Hoje, /, "")}
+                            </span>
+                          )}
+                          {scope === "org" && item.ownerName && (
+                            <span className="truncate text-muted-foreground">{item.ownerName}</span>
+                          )}
+                        </div>
+                        <p className="jm-row-title">{item.title}</p>
                         {item.caseId && item.caseTitle ? (
-                          <>
-                            <span aria-hidden>·</span>
-                            <Link
-                              to="/assistencias/$caseId"
-                              params={{ caseId: item.caseId }}
-                              className="underline underline-offset-2"
-                            >
-                              {normalizeTitle(item.caseTitle)}
-                            </Link>
-                          </>
+                          <Link
+                            className="jm-case-link"
+                            to="/assistencias/$caseId"
+                            params={{ caseId: item.caseId }}
+                          >
+                            {normalizeTitle(item.caseTitle)}
+                            <ArrowUpRight className="inline size-3.5" />
+                          </Link>
+                        ) : item.clientName ? (
+                          <p className="text-xs text-muted-foreground">{item.clientName}</p>
                         ) : null}
-                        {item.clientName ? <span>· {item.clientName}</span> : null}
-                        {scope === "org" && item.ownerName ? (
-                          <span>· {item.ownerName}</span>
-                        ) : null}
+                        {item.reason && (
+                          <p className="mt-1 break-words text-[13px] text-destructive">
+                            {item.reason}
+                          </p>
+                        )}
                       </div>
-                      {item.reason ? (
-                        <p className="mt-1 text-sm text-destructive [overflow-wrap:anywhere]">
-                          {item.reason}
-                        </p>
-                      ) : null}
-                    </div>
-                    <div className="flex w-full flex-wrap gap-2 sm:w-auto sm:shrink-0 [&_button]:whitespace-nowrap">
                       {item.kind === "task" ? (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="min-h-10"
+                        <button
+                          title="Concluir tarefa"
+                          aria-label={`Concluir tarefa · ${item.title}`}
+                          className="jm-row-action"
                           onClick={() => void completeTask(item)}
                         >
-                          Concluir
-                        </Button>
-                      ) : null}
-                      {item.kind === "document" && item.state === "failed" ? (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="min-h-10"
+                          <Check aria-hidden />
+                          <span>Concluir</span>
+                        </button>
+                      ) : item.kind === "document" && item.state === "failed" ? (
+                        <button
+                          title="Reprocessar"
+                          aria-label={`Reprocessar · ${item.title}`}
+                          className="jm-row-action"
                           onClick={() => void reprocess(item.id.replace(/^document-/, ""))}
                         >
-                          Reprocessar
-                        </Button>
+                          <RotateCcw aria-hidden />
+                          <span>Reprocessar</span>
+                        </button>
+                      ) : item.kind === "event" ? (
+                        <Link
+                          to="/tarefas"
+                          search={{ tab: "agenda" }}
+                          className="jm-row-action"
+                          aria-label="Abrir na agenda"
+                        >
+                          <ChevronRight />
+                          <span>Agenda</span>
+                        </Link>
+                      ) : item.caseId ? (
+                        <Link
+                          to="/assistencias/$caseId"
+                          params={{ caseId: item.caseId }}
+                          className="jm-row-action"
+                          aria-label="Abrir caso"
+                        >
+                          <ChevronRight />
+                        </Link>
                       ) : null}
-                      {item.kind === "event" ? (
-                        <Button size="sm" variant="outline" className="min-h-10" asChild>
-                          <Link to="/tarefas" search={{ tab: "agenda" }}>
-                            Ver compromisso
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            {priorities.length > 4 && (
+              <button
+                className="w-full border-t border-border/60 py-3 text-[13px] font-semibold text-primary"
+                onClick={() => setExpanded(!expanded)}
+              >
+                {expanded ? "Mostrar menos" : `Ver mais ${priorities.length - 4}`}
+              </button>
+            )}
+          </section>
+
+          <section className="jm-list" aria-labelledby="next-seven">
+            <header>
+              <h2 id="next-seven">Próximos 7 dias</h2>
+              <Link
+                to="/tarefas"
+                search={{ tab: "agenda" }}
+                className="flex min-h-11 items-center gap-1 text-[13px] font-semibold text-muted-foreground hover:text-foreground"
+              >
+                Agenda <ArrowUpRight className="size-4" />
+              </Link>
+            </header>
+            {!data ? (
+              <Skeleton className="h-36" />
+            ) : !data.agenda.length ? (
+              <p className="jm-empty">Nenhum compromisso nos próximos 7 dias.</p>
+            ) : (
+              <ul>
+                {data.agenda.slice(0, 6).map((a) => (
+                  <li key={a.id} className="flex items-start gap-4">
+                    <time dateTime={a.at} className="w-10 shrink-0 text-center leading-tight">
+                      <span className="block text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                        {new Date(a.at)
+                          .toLocaleDateString("pt-BR", { weekday: "short" })
+                          .replace(".", "")}
+                      </span>
+                      <span className="text-xl font-semibold tabular-nums">
+                        {String(new Date(a.at).getDate()).padStart(2, "0")}
+                      </span>
+                    </time>
+                    <div className="min-w-0 flex-1 border-l border-border pl-4">
+                      <Link
+                        to="/tarefas"
+                        search={{ tab: "agenda" }}
+                        className="jm-row-title hover:underline"
+                      >
+                        {a.title}
+                      </Link>
+                      <div className="mt-1 flex flex-wrap items-baseline gap-x-2 text-[13px] text-muted-foreground">
+                        <span>
+                          {a.allDayish
+                            ? "Tarefa"
+                            : new Date(a.at).toLocaleTimeString("pt-BR", {
+                                hour: "2-digit",
+                                minute: "2-digit",
+                              })}
+                        </span>
+                        {a.caseId && a.caseTitle && (
+                          <Link
+                            className="truncate hover:underline"
+                            to="/assistencias/$caseId"
+                            params={{ caseId: a.caseId }}
+                          >
+                            {normalizeTitle(a.caseTitle)}
                           </Link>
-                        </Button>
-                      ) : null}
-                      {item.caseId ? (
-                        <Button size="sm" variant="ghost" className="min-h-10" asChild>
-                          <Link to="/assistencias/$caseId" params={{ caseId: item.caseId }}>
-                            Abrir caso
-                          </Link>
-                        </Button>
-                      ) : null}
+                        )}
+                      </div>
                     </div>
                   </li>
-                );
-              })}
-            </ul>
-          )}
-        </section>
-
-        <section className="space-y-3 lg:col-span-4">
-          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-            <h2 className="font-heading text-section-title whitespace-nowrap">Próximos 7 dias</h2>
-            <Button variant="ghost" size="sm" className="min-h-10" asChild>
-              <Link to="/tarefas" search={{ tab: "agenda" }}>
-                Ver agenda completa
-              </Link>
-            </Button>
-          </div>
-
-          {cockpitQuery.isError ? null : cockpitQuery.isLoading || !data ? (
-            <Skeleton className="h-40 w-full rounded-lg" />
-          ) : data.agenda.length === 0 ? (
-            <p className="rounded-lg border border-border bg-card px-4 py-3 text-base text-muted-foreground">
-              Nenhum compromisso nos próximos 7 dias.
-            </p>
-          ) : (
-            <ul className="divide-y divide-border rounded-lg border border-border bg-card">
-              {data.agenda.slice(0, 12).map((a) => (
-                <li key={a.id} className="p-3">
-                  <p className="text-sm font-medium text-muted-foreground">
-                    {dateLabel(a.at, !a.allDayish)}
-                  </p>
-                  <p className="mt-0.5 text-base font-medium [overflow-wrap:anywhere]">
-                    {a.title}
-                  </p>
-                  {a.caseId && a.caseTitle ? (
-                    <Link
-                      to="/assistencias/$caseId"
-                      params={{ caseId: a.caseId }}
-                      className="mt-0.5 block text-sm text-muted-foreground underline underline-offset-2"
-                    >
-                      {normalizeTitle(a.caseTitle)}
-                    </Link>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      </div>
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
+      )}
 
       {/* Processamento — só aparece quando há trabalho ou falha */}
-      {data && (data.processing.failed.length > 0 ||
+      {data &&
+      (data.processing.failed.length > 0 ||
         data.processing.running > 0 ||
         data.processing.queued > 0) ? (
         <section className="space-y-3">
@@ -558,7 +662,9 @@ function HomePage() {
             </ul>
           ) : (
             <p className="flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-3 text-base text-muted-foreground">
-              <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+              {data.processing.running > 0 && (
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+              )}
               {data.processing.running} em leitura · {data.processing.queued} na fila
             </p>
           )}
@@ -570,7 +676,7 @@ function HomePage() {
         <div className="flex items-center justify-between gap-2">
           <h2 className="font-heading text-section-title">Casos em andamento</h2>
           <Button variant="ghost" size="sm" className="min-h-10" asChild>
-            <Link to="/assistencias">Ver todos os casos</Link>
+            <Link to="/assistencias">Ver todos</Link>
           </Button>
         </div>
         {cockpitQuery.isError ? null : cockpitQuery.isLoading || !data ? (
@@ -580,11 +686,13 @@ function HomePage() {
             <p className="text-base text-muted-foreground">
               Nenhum caso ativo {scope === "mine" ? "atribuído a você" : "no escritório"}.
             </p>
-            <Button size="sm" className="min-h-10" asChild>
-              <Link to="/assistencias/nova">
-                <FolderKanban className="mr-2 h-4 w-4" /> Criar caso
-              </Link>
-            </Button>
+            {hasOrgPermission("cases.create") && (
+              <Button size="sm" className="min-h-10" asChild>
+                <Link to="/assistencias/nova">
+                  <FolderKanban className="mr-2 h-4 w-4" /> Criar caso
+                </Link>
+              </Button>
+            )}
           </div>
         ) : (
           <ul className="divide-y divide-border rounded-lg border border-border bg-card">
@@ -598,29 +706,36 @@ function HomePage() {
                   >
                     {normalizeTitle(c.title)}
                   </Link>
-                  <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
+                  <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground [&>span+span]:before:mr-2 [&>span+span]:before:content-['·']">
                     {c.clientName ? <span>{c.clientName}</span> : null}
-                    {scope === "org" && c.ownerName ? <span>· {c.ownerName}</span> : null}
-                    {c.nextDeadlineAt ? <span>· Próximo prazo {dateLabel(c.nextDeadlineAt)}</span> : null}
-                    {c.openTasks > 0 ? <span>· {c.openTasks} pendência(s)</span> : null}
+                    {scope === "org" && c.ownerName ? <span>{c.ownerName}</span> : null}
+                    {c.nextDeadlineAt ? (
+                      <span>Próximo prazo {dateLabel(c.nextDeadlineAt)}</span>
+                    ) : null}
+                    {c.openTasks > 0 ? (
+                      <span>
+                        {c.openTasks} {c.openTasks === 1 ? "pendência" : "pendências"}
+                      </span>
+                    ) : null}
                     {c.lastActivityAt ? (
-                      <span>· Atividade {dateLabel(c.lastActivityAt, false)}</span>
+                      <span>Atividade {dateLabel(c.lastActivityAt, false)}</span>
                     ) : null}
                   </div>
                   <div className="mt-2 flex flex-wrap gap-2">
                     {c.overdueTasks > 0 ? (
-                      <Badge variant="destructive" className="text-xs">
-                        {c.overdueTasks} atrasada(s)
+                      <Badge variant="outline" className="border-0 px-0 text-xs text-destructive">
+                        {c.overdueTasks} {c.overdueTasks === 1 ? "atrasada" : "atrasadas"}
                       </Badge>
                     ) : null}
                     {c.failedDocuments > 0 ? (
-                      <Badge variant="destructive" className="text-xs">
-                        {c.failedDocuments} documento(s) com falha
+                      <Badge variant="outline" className="border-0 px-0 text-xs text-destructive">
+                        {c.failedDocuments} {c.failedDocuments === 1 ? "documento" : "documentos"}{" "}
+                        com falha
                       </Badge>
                     ) : null}
                     {c.processingDocuments > 0 ? (
                       <Badge variant="secondary" className="text-xs">
-                        {c.processingDocuments} em leitura
+                        {c.processingDocuments} em processamento ou na fila
                       </Badge>
                     ) : null}
                   </div>
@@ -631,15 +746,17 @@ function HomePage() {
                       Abrir caso
                     </Link>
                   </Button>
-                  <Button size="sm" variant="ghost" className="min-h-10" asChild>
-                    <Link
-                      to="/assistencias/$caseId"
-                      params={{ caseId: c.id }}
-                      search={{ tab: "jurismind" }}
-                    >
-                      <BrainCircuit className="mr-2 h-4 w-4" /> Analisar
-                    </Link>
-                  </Button>
+                  {hasOrgPermission("ai.use") && (
+                    <Button size="sm" variant="ghost" className="min-h-10" asChild>
+                      <Link
+                        to="/assistencias/$caseId"
+                        params={{ caseId: c.id }}
+                        search={{ tab: "jurismind" }}
+                      >
+                        <BrainCircuit className="mr-2 h-4 w-4" /> Analisar
+                      </Link>
+                    </Button>
+                  )}
                 </div>
               </li>
             ))}
@@ -694,6 +811,7 @@ function HomePage() {
 
 function Indicator({
   label,
+  short,
   value,
   icon: Icon,
   tone,
@@ -702,6 +820,7 @@ function Indicator({
   search,
 }: {
   label: string;
+  short: string;
   value: number;
   icon: typeof CalendarClock;
   tone: "neutral" | "attention" | "danger";
@@ -711,29 +830,15 @@ function Indicator({
 }) {
   const content = (
     <>
-      <span className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
-        <Icon className="size-4 shrink-0" aria-hidden />
-        {label}
-      </span>
-      <span
-        className={cn(
-          "text-3xl font-semibold tabular-nums tracking-tight leading-none",
-          tone === "danger" ? "text-destructive" : "text-foreground",
-        )}
-      >
-        {value}
+      <span className={cn("jm-stat-value", tone === "danger" && "text-destructive")}>{value}</span>
+      <span className="jm-stat-label">
+        <Icon className="hidden size-4 shrink-0 md:inline" aria-hidden />
+        <span className="hidden md:inline">{label}</span>
+        <span className="md:hidden">{short}</span>
       </span>
     </>
   );
-  const classes = cn(
-    "flex min-h-[108px] w-full flex-col items-start justify-between gap-3 bg-card p-4 text-left transition-colors hover:bg-surface-1 sm:p-5",
-    tone === "danger"
-      ? "shadow-[inset_0_-3px_var(--destructive)]"
-      : tone === "attention"
-        ? "shadow-[inset_0_-3px_var(--brand-cyan)]"
-        : "hover:text-primary",
-  );
-
+  const classes = "jm-stat";
   if (to) {
     return (
       <Link to={to} search={search} className={classes} aria-label={`${label}: ${value}`}>
@@ -752,8 +857,17 @@ function Indicator({
  * "Enviar documentos" precisa saber para qual caso o arquivo vai.
  * Aqui o usuário escolhe o caso e segue para a aba real de documentos dele.
  */
-function UploadCasePicker({ cases }: { cases: Array<{ id: string; title: string }> }) {
-  const [open, setOpen] = useState(false);
+function UploadCasePicker({
+  cases,
+  open,
+  setOpen,
+  canCreate,
+}: {
+  cases: Array<{ id: string; title: string }>;
+  open: boolean;
+  setOpen: (v: boolean) => void;
+  canCreate: boolean;
+}) {
   const [term, setTerm] = useState("");
   const filtered = cases.filter((c) =>
     c.title.toLocaleLowerCase("pt-BR").includes(term.toLocaleLowerCase("pt-BR")),
@@ -761,9 +875,6 @@ function UploadCasePicker({ cases }: { cases: Array<{ id: string; title: string 
 
   return (
     <>
-      <Button variant="outline" size="sm" className="min-h-10" onClick={() => setOpen(true)}>
-        <Upload className="mr-2 h-4 w-4" /> Enviar documentos
-      </Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-w-lg">
           <DialogHeader>
@@ -774,14 +885,14 @@ function UploadCasePicker({ cases }: { cases: Array<{ id: string; title: string 
           </DialogHeader>
           {cases.length === 0 ? (
             <div className="space-y-3">
-              <p className="text-base text-muted-foreground">
-                Você ainda não tem casos. Crie um caso para enviar documentos.
-              </p>
-              <Button className="min-h-10" asChild onClick={() => setOpen(false)}>
-                <Link to="/assistencias/nova">
-                  <Plus className="mr-2 h-4 w-4" /> Criar novo caso
-                </Link>
-              </Button>
+              <p className="text-base text-muted-foreground">Nenhum caso disponível para envio.</p>
+              {canCreate && (
+                <Button className="min-h-10" asChild onClick={() => setOpen(false)}>
+                  <Link to="/assistencias/nova">
+                    <Plus className="mr-2 h-4 w-4" /> Criar novo caso
+                  </Link>
+                </Button>
+              )}
             </div>
           ) : (
             <div className="space-y-3">
@@ -811,11 +922,18 @@ function UploadCasePicker({ cases }: { cases: Array<{ id: string; title: string 
                   </li>
                 ) : null}
               </ul>
-              <Button variant="outline" className="min-h-10 w-full" asChild onClick={() => setOpen(false)}>
-                <Link to="/assistencias/nova">
-                  <Plus className="mr-2 h-4 w-4" /> Criar novo caso
-                </Link>
-              </Button>
+              {canCreate && (
+                <Button
+                  variant="outline"
+                  className="min-h-10 w-full"
+                  asChild
+                  onClick={() => setOpen(false)}
+                >
+                  <Link to="/assistencias/nova">
+                    <Plus className="mr-2 h-4 w-4" /> Criar novo caso
+                  </Link>
+                </Button>
+              )}
             </div>
           )}
         </DialogContent>

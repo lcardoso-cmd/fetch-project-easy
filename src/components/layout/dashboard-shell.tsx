@@ -14,24 +14,13 @@ import {
   type NavKey,
   type NavSectionKey,
 } from "@/lib/nav-registry";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "@/components/ui/collapsible";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import {
   Home,
+  BrainCircuit,
+  CalendarDays,
   FolderKanban,
   ClipboardCheck,
   FileArchive,
@@ -147,8 +136,20 @@ function buildNavSections(scope: ShellScope): NavSection[] {
             label: "Gestão",
             icon: Building2,
             items: [
-              link("platform-customers", "/plataforma/clientes", "Escritórios", Building2, "startsWith"),
-              link("platform-users", "/plataforma/usuarios", "Usuários da plataforma", Users2, "startsWith"),
+              link(
+                "platform-customers",
+                "/plataforma/clientes",
+                "Escritórios",
+                Building2,
+                "startsWith",
+              ),
+              link(
+                "platform-users",
+                "/plataforma/usuarios",
+                "Usuários da plataforma",
+                Users2,
+                "startsWith",
+              ),
             ],
           },
           {
@@ -157,10 +158,34 @@ function buildNavSections(scope: ShellScope): NavSection[] {
             label: "Financeiro",
             icon: Wallet,
             items: [
-              link("platform-plans", "/plataforma/planos", "Planos e limites", Layers, "startsWith"),
-              link("platform-subscriptions", "/plataforma/assinaturas", "Assinaturas", Repeat, "startsWith"),
-              link("platform-invoices", "/plataforma/faturas", "Faturas", ReceiptText, "startsWith"),
-              link("platform-payments", "/plataforma/pagamentos", "Pagamentos", CreditCard, "startsWith"),
+              link(
+                "platform-plans",
+                "/plataforma/planos",
+                "Planos e limites",
+                Layers,
+                "startsWith",
+              ),
+              link(
+                "platform-subscriptions",
+                "/plataforma/assinaturas",
+                "Assinaturas",
+                Repeat,
+                "startsWith",
+              ),
+              link(
+                "platform-invoices",
+                "/plataforma/faturas",
+                "Faturas",
+                ReceiptText,
+                "startsWith",
+              ),
+              link(
+                "platform-payments",
+                "/plataforma/pagamentos",
+                "Pagamentos",
+                CreditCard,
+                "startsWith",
+              ),
             ],
           },
           {
@@ -170,7 +195,13 @@ function buildNavSections(scope: ShellScope): NavSection[] {
             icon: Activity,
             items: [
               link("platform-usage", "/plataforma/consumo", "Consumo de IA", Gauge, "startsWith"),
-              link("platform-requests", "/plataforma/solicitacoes", "Solicitações B2B", Handshake, "startsWith"),
+              link(
+                "platform-requests",
+                "/plataforma/solicitacoes",
+                "Solicitações B2B",
+                Handshake,
+                "startsWith",
+              ),
             ],
           },
           {
@@ -179,7 +210,13 @@ function buildNavSections(scope: ShellScope): NavSection[] {
             label: "Sistema",
             icon: Cog,
             items: [
-              link("platform-credentials", "/plataforma/credenciais", "Credenciais SaaS", KeyRound, "startsWith"),
+              link(
+                "platform-credentials",
+                "/plataforma/credenciais",
+                "Credenciais SaaS",
+                KeyRound,
+                "startsWith",
+              ),
               link(
                 "platform-commercial-settings",
                 "/plataforma/configuracoes",
@@ -187,7 +224,13 @@ function buildNavSections(scope: ShellScope): NavSection[] {
                 SlidersHorizontal,
                 "startsWith",
               ),
-              link("platform-audit", "/plataforma/auditoria", "Log de auditoria", ScrollText, "startsWith"),
+              link(
+                "platform-audit",
+                "/plataforma/auditoria",
+                "Log de auditoria",
+                ScrollText,
+                "startsWith",
+              ),
             ],
           },
         ],
@@ -222,18 +265,11 @@ function buildNavSections(scope: ShellScope): NavSection[] {
     },
     {
       id: "office-modules",
+      label: "Serviços",
       description: sectionMeta("modules"),
       nodes: [
-        {
-          kind: "group",
-          id: "additional",
-          label: "Outros serviços",
-          icon: Layers,
-          items: [
-            link("proposal", "/comercial", "Comercial", Handshake),
-            link("hire-b2b", "/contratar-b2b", "Serviços especializados", ShieldCheck, "startsWith"),
-          ],
-        },
+        link("hire-b2b", "/contratar-b2b", "Consultoria B2B", ShieldCheck, "startsWith"),
+        link("proposal", "/comercial", "Comercial", Handshake),
       ],
     },
   ];
@@ -242,19 +278,14 @@ function buildNavSections(scope: ShellScope): NavSection[] {
 /** Itens fixos do rodapé da barra lateral, por ambiente (máx. 2 no escritório). */
 export function buildFooterNav(scope: ShellScope = "office"): NavLink[] {
   if (scope === "b2b") return [];
-  return [
-    link("settings", "/configuracoes", "Meu perfil", Settings2, "exact"),
-  ];
+  return [link("settings", "/configuracoes", "Meu perfil", Settings2, "exact")];
 }
 
 /**
  * Filtra links por permissão e remove grupos/seções sem nenhum item
  * autorizado. Nada é revelado ao usuário sobre itens ocultos.
  */
-function applyAccess(
-  sections: NavSection[],
-  can: (l: NavLink) => boolean,
-): NavSection[] {
+function applyAccess(sections: NavSection[], can: (l: NavLink) => boolean): NavSection[] {
   const allowed = can;
   const result: NavSection[] = [];
   for (const section of sections) {
@@ -273,9 +304,7 @@ function applyAccess(
 }
 
 function flattenLinks(sections: NavSection[]): NavLink[] {
-  return sections.flatMap((s) =>
-    s.nodes.flatMap((n) => (n.kind === "link" ? [n] : n.items)),
-  );
+  return sections.flatMap((s) => s.nodes.flatMap((n) => (n.kind === "link" ? [n] : n.items)));
 }
 
 function matchesPath(pathname: string, l: NavLink) {
@@ -298,7 +327,8 @@ const rowBase =
 const rowHeight = "h-11 lg:h-10";
 const subRowHeight = "h-11 lg:h-9";
 const iconCls = "size-[17px] shrink-0";
-const idleText = "text-sidebar-foreground/[0.74] hover:bg-white/[0.06] hover:text-sidebar-foreground";
+const idleText =
+  "text-sidebar-foreground/[0.74] hover:bg-sidebar-accent hover:text-sidebar-foreground";
 const activeText = "bg-sidebar-accent text-sidebar-primary";
 
 function ActiveMark() {
@@ -510,10 +540,7 @@ function NavTree({
             </div>
           )}
           {section.label && collapsed && (
-            <div
-              aria-hidden="true"
-              className="mx-3 my-2 border-t border-white/[0.12]"
-            />
+            <div aria-hidden="true" className="mx-3 my-2 border-t border-sidebar-border" />
           )}
           <div className="space-y-0.5">
             {section.nodes.map((node) =>
@@ -552,7 +579,13 @@ const SCOPE_OPTIONS: {
   to: string;
   icon: LucideIcon;
 }[] = [
-  { id: "office", label: "Ambiente do escritório", short: "Escritório", to: "/painel", icon: Building2 },
+  {
+    id: "office",
+    label: "Ambiente do escritório",
+    short: "Escritório",
+    to: "/painel",
+    icon: Building2,
+  },
   { id: "b2b", label: "Administração B2B", short: "B2B", to: "/plataforma", icon: Globe2 },
 ];
 
@@ -574,7 +607,7 @@ function ScopeSwitcher({
             to={other.to}
             onClick={onNavigate}
             aria-label={`Alternar para ${other.label}`}
-            className="mx-auto mb-1 flex size-9 items-center justify-center rounded-[6px] text-sidebar-foreground/[0.74] transition hover:bg-white/[0.06] hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+            className="mx-auto mb-1 flex size-9 items-center justify-center rounded-[6px] text-sidebar-foreground/[0.74] transition hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
           >
             <other.icon className="size-[15px]" strokeWidth={1.75} aria-hidden="true" />
           </Link>
@@ -589,7 +622,7 @@ function ScopeSwitcher({
     <div
       role="group"
       aria-label="Contexto de trabalho"
-      className="mx-2.5 mb-1.5 grid h-9 grid-cols-2 gap-0.5 rounded-[6px] border border-white/[0.12] p-0.5"
+      className="mx-2.5 mb-1.5 grid h-9 grid-cols-2 gap-0.5 rounded-[6px] border border-sidebar-border p-0.5"
     >
       {SCOPE_OPTIONS.map((o) => {
         const active = o.id === scope;
@@ -603,8 +636,8 @@ function ScopeSwitcher({
             className={cn(
               "relative flex items-center justify-center gap-1.5 rounded-[4px] px-1.5 text-[13px] font-medium leading-4 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring",
               active
-                ? "bg-white/[0.08] text-sidebar-foreground"
-                : "text-sidebar-foreground/[0.74] hover:bg-white/[0.06] hover:text-sidebar-foreground",
+                ? "bg-sidebar-accent text-sidebar-foreground"
+                : "text-sidebar-foreground/[0.74] hover:bg-sidebar-accent hover:text-sidebar-foreground",
             )}
           >
             {active && (
@@ -639,15 +672,25 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   // todo o restante é o ambiente do escritório.
   const scope: ShellScope = pathname.startsWith("/plataforma") ? "b2b" : "office";
   const canAdminB2B = hasPlatformRole("platform_admin");
+  const compactNav =
+    scope === "b2b"
+      ? [
+          { to: "/plataforma", title: "Visão geral", icon: Globe2 },
+          { to: "/plataforma/clientes", title: "Escritórios", icon: Building2 },
+          { to: "/plataforma/usuarios", title: "Usuários", icon: Users2 },
+          { to: "/painel", title: "Meu painel", icon: Home },
+        ]
+      : [
+          { to: "/painel", title: "Início", icon: Home },
+          { to: "/assistencias", title: "Casos", icon: FolderKanban },
+          ...(hasOrgPermission("ai.use")
+            ? [{ to: "/assistente", title: "IA", icon: BrainCircuit }]
+            : []),
+          { to: "/tarefas", title: "Trabalho", icon: CalendarDays },
+        ];
 
-  const sections = useMemo(
-    () => applyAccess(buildNavSections(scope), can),
-    [can, scope],
-  );
-  const footerNav = useMemo(
-    () => buildFooterNav(scope).filter(can),
-    [can, scope],
-  );
+  const sections = useMemo(() => applyAccess(buildNavSections(scope), can), [can, scope]);
+  const footerNav = useMemo(() => buildFooterNav(scope).filter(can), [can, scope]);
 
   // Grupo da rota ativa: apenas ele fica aberto.
   const activeGroupId = useMemo(() => {
@@ -732,7 +775,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
         title={fullLabel}
         aria-label={fullLabel}
         className={cn(
-          "shrink-0 border-t border-white/[0.08] py-1.5 text-[12px] font-medium tracking-wide text-sidebar-foreground/55",
+          "shrink-0 border-t border-sidebar-border py-1.5 text-[12px] font-medium tracking-wide text-muted-foreground",
           isCollapsed ? "px-1 text-center" : "px-3",
         )}
       >
@@ -748,9 +791,8 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
         <aside
           style={{ width: collapsed ? SIDEBAR_W_COLLAPSED : SIDEBAR_W }}
           className={cn(
-            "relative hidden min-h-0 shrink-0 flex-col border-r border-white/[0.12] bg-sidebar text-sidebar-foreground transition-[width] duration-200 ease-out lg:flex",
+            "relative hidden min-h-0 shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-[width] duration-200 ease-out lg:flex",
           )}
-        
         >
           {/* Cabeçalho da sidebar: 56px */}
           <div
@@ -764,7 +806,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
               aria-label="Ir para o Início"
               className="flex min-w-0 items-center gap-2 rounded-[6px] outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
             >
-              <JurisMindMark size={22} context={JURISMIND_CONTEXT.sidebar} interactive />
+              <JurisMindMark size={22} context={JURISMIND_CONTEXT.header} interactive />
               {!collapsed && (
                 <span className="truncate font-heading text-[16px] font-semibold leading-5 tracking-tight text-sidebar-foreground">
                   JurisMind
@@ -774,7 +816,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
             {!collapsed && (
               <button
                 onClick={toggle}
-                className="ml-auto flex size-8 shrink-0 items-center justify-center rounded-[6px] text-sidebar-foreground/[0.74] transition hover:bg-white/[0.06] hover:text-sidebar-foreground"
+                className="ml-auto flex size-8 shrink-0 items-center justify-center rounded-[6px] text-sidebar-foreground/[0.74] transition hover:bg-sidebar-accent hover:text-sidebar-foreground"
                 aria-label="Recolher barra lateral"
               >
                 <PanelLeftClose className="size-[17px]" />
@@ -784,7 +826,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
           {collapsed && (
             <button
               onClick={toggle}
-              className="mx-auto mb-1 flex size-9 shrink-0 items-center justify-center rounded-[6px] text-sidebar-foreground/[0.74] transition hover:bg-white/[0.06] hover:text-sidebar-foreground"
+              className="mx-auto mb-1 flex size-9 shrink-0 items-center justify-center rounded-[6px] text-sidebar-foreground/[0.74] transition hover:bg-sidebar-accent hover:text-sidebar-foreground"
               aria-label="Expandir barra lateral"
             >
               <PanelLeftOpen className="size-[17px]" />
@@ -806,7 +848,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
 
           {/* Rodapé — só existe quando há acesso autorizado */}
           {footerNav.length > 0 && (
-            <div className="shrink-0 space-y-0.5 border-t border-white/[0.12] px-2 py-2">
+            <div className="shrink-0 space-y-0.5 border-t border-sidebar-border px-2 py-2">
               {footerRows({ collapsed })}
             </div>
           )}
@@ -815,8 +857,8 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
 
         {/* Main column */}
         <div className="flex flex-1 flex-col min-w-0">
-          <header className="flex h-14 items-center justify-between gap-3 border-b border-border bg-header/95 px-3 lg:hidden">
-            <div className="flex min-w-0 flex-1 items-center gap-2">
+          <header className="flex h-14 shrink-0 items-center justify-between gap-1 border-b border-border/60 bg-header pl-1 pr-2 lg:hidden">
+            <div className="flex min-w-0 flex-1 items-center gap-1">
               <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
                 <SheetTrigger asChild>
                   <button
@@ -829,11 +871,11 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
                 </SheetTrigger>
                 <SheetContent
                   side="left"
-                  className="flex w-[18rem] max-w-[88vw] flex-col overflow-x-hidden border-r border-white/[0.12] bg-sidebar p-0 text-sidebar-foreground"
+                  className="flex w-[18rem] max-w-[88vw] flex-col overflow-x-hidden border-r border-sidebar-border bg-sidebar p-0 text-sidebar-foreground"
                 >
                   <SheetTitle className="sr-only">Menu de navegação</SheetTitle>
                   <div className="flex h-14 shrink-0 items-center gap-2 px-3">
-                    <JurisMindMark size={22} context={JURISMIND_CONTEXT.sidebar} interactive />
+                    <JurisMindMark size={22} context={JURISMIND_CONTEXT.header} interactive />
                     <span className="truncate font-heading text-[16px] font-semibold text-sidebar-foreground">
                       JurisMind
                     </span>
@@ -850,10 +892,13 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
                     {navTree({ onNavigate: () => setMobileOpen(false) })}
                   </nav>
                   {footerNav.length > 0 && (
-                    <div className="shrink-0 space-y-0.5 border-t border-white/[0.12] px-2 py-2">
+                    <div className="shrink-0 space-y-0.5 border-t border-sidebar-border px-2 py-2">
                       {footerRows({ onNavigate: () => setMobileOpen(false) })}
                     </div>
                   )}
+                  <div className="flex items-center justify-between px-5 pb-3 text-sm">
+                    Aparência <ThemeToggle className="text-sidebar-foreground" />
+                  </div>
                   {buildStamp()}
                 </SheetContent>
               </Sheet>
@@ -862,15 +907,14 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
                 aria-label="Ir para o Início"
                 className="group flex min-w-0 items-center gap-2 rounded-[6px] outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <JurisMindMark size={26} context={JURISMIND_CONTEXT.header} interactive />
-                <span className="truncate whitespace-nowrap font-heading text-[15px] font-semibold sm:text-[16px]">
-                  B2B | JurisMind AI
+                <JurisMindMark size={25} context={JURISMIND_CONTEXT.header} interactive />
+                <span className="whitespace-nowrap font-heading text-[16px] font-semibold tracking-tight">
+                  JurisMind
                 </span>
               </Link>
             </div>
-            <div className="flex shrink-0 items-center gap-1">
-              <ThemeToggle />
-              <ConversationsDrawer />
+            <div className="flex shrink-0 items-center">
+              <IntakeStatusDock />
               <NotificationBell />
               <UserMenu compact />
             </div>
@@ -883,7 +927,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
                   to={scope === "b2b" ? "/plataforma" : "/painel"}
                   className="max-w-64 truncate text-[13px] font-medium text-muted-foreground transition-colors hover:text-foreground"
                 >
-                  {scope === "b2b" ? "Administração B2B" : (organization?.name || "Escritório")}
+                  {scope === "b2b" ? "Administração B2B" : organization?.name || "Escritório"}
                 </Link>
                 <span aria-hidden="true" className="text-muted-foreground">
                   /
@@ -894,6 +938,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
               </nav>
             </div>
             <div className="flex shrink-0 items-center gap-2">
+              <IntakeStatusDock />
               <ThemeToggle />
               <ConversationsDrawer />
               <NotificationBell />
@@ -901,14 +946,30 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
             </div>
           </header>
 
-          <main className="flex-1 overflow-y-auto lg:pr-14">
+          <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain lg:pr-14">
             <div className="mx-auto w-full max-w-[1480px] px-4 py-5 sm:px-6 lg:px-7 lg:py-8 xl:px-10">
               {children}
             </div>
           </main>
+          <nav aria-label="Atalhos" className="jm-tabs lg:contents">
+            {compactNav.map(({ to, title, icon: Symbol }) => {
+              const active =
+                pathname === to || (to !== "/plataforma" && pathname.startsWith(to + "/"));
+              return (
+                <Link
+                  key={to}
+                  to={to}
+                  aria-current={active ? "page" : undefined}
+                  className="jm-tab lg:hidden"
+                >
+                  <Symbol aria-hidden strokeWidth={active ? 2.2 : 1.7} />
+                  {title}
+                </Link>
+              );
+            })}
+            <TeamChatDock />
+          </nav>
         </div>
-        <IntakeStatusDock />
-        <TeamChatDock />
       </div>
     </TooltipProvider>
   );

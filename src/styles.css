@@ -4,18 +4,10 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/*
- * JurisMind Design System
- * Professional legal theme: deep navy, warm gold, crisp typography
- */
-
+/* Identidade B2B Consulting e JurisMind. */
 @theme inline {
-  /* Guideline da marca: Cassannet (títulos) e Kelson (interface).
-   * Os arquivos licenciados não estão no repositório, portanto usamos
-   * substitutas legíveis: Sora para títulos e Manrope para interface/corpo.
-   * Ao receber os arquivos, basta declarar @font-face e trocar os nomes. */
-  --font-heading: "Sora", "Cassannet", system-ui, -apple-system, sans-serif;
-  --font-body: "Manrope", "Kelson", system-ui, -apple-system, sans-serif;
+  --font-heading: "Inter", Arial, sans-serif;
+  --font-body: "Inter", Arial, sans-serif;
 
   /* Escala tipográfica semântica (base 16px do navegador).
    * Nada abaixo de 12px é usado para informação operacional. */
@@ -127,10 +119,11 @@
 
 
 
-  /* Tema claro institucional: canvas marfim/cinza derivado do navy,
-   * cards brancos delimitados, texto navy. */
-  --background: oklch(0.979 0.004 257);
-  --foreground: oklch(0.154 0.107 264.1);      /* navy #000038 */
+  /* Tema claro compartilhado com a apresentação institucional. */
+  --background: oklch(0.985 0.003 245);
+  --foreground: oklch(0.29 0.018 255);
+  --ink: oklch(0.23 0.055 258);
+  --jm-action: oklch(0.49 0.21 264);
   --card: oklch(1 0 0);                        /* #FFFFFF */
   --card-foreground: var(--foreground);
   --popover: oklch(1 0 0);
@@ -140,12 +133,12 @@
   --secondary: oklch(0.961 0.007 268.5);       /* #F0F2F7 */
   --secondary-foreground: var(--foreground);
   --muted: oklch(0.961 0.007 268.5);           /* #F0F2F7 */
-  --muted-foreground: oklch(0.442 0.035 257.8);/* #475467 — AA sobre marfim */
+  --muted-foreground: oklch(0.46 0.023 255);
   --accent: oklch(0.961 0.007 268.5);
   --accent-foreground: var(--foreground);
   --destructive: oklch(0.52 0.21 25);
   --destructive-foreground: oklch(1 0 0);
-  --border: oklch(0.901 0.012 257);
+  --border: oklch(0.86 0.018 250);
   --input: oklch(0.79 0.022 257);
   --ring: var(--brand-navy);
   --chart-1: var(--brand-navy);
@@ -153,66 +146,57 @@
   --chart-3: oklch(0.45 0.13 275);
   --chart-4: oklch(0.60 0.10 268);
   --chart-5: oklch(0.78 0.06 260);
-  /* Barra lateral institucional: navy da marca, texto branco,
-   * ciano apenas como marcador de item ativo/foco. */
-  --sidebar: var(--brand-navy);
-  --sidebar-foreground: oklch(1 0 0);
-  --sidebar-primary: var(--brand-cyan);
-  --sidebar-primary-foreground: var(--brand-navy);
-  /* Profundidade da sidebar: branco translúcido sobre o navy, sem novos azuis. */
-  --sidebar-accent: color-mix(in oklab, #ffffff 10%, var(--brand-navy));
-  --sidebar-accent-foreground: oklch(1 0 0);
-  --sidebar-border: oklch(1 0 0 / 14%);
-  --sidebar-ring: var(--brand-cyan);
-
+  --sidebar: var(--card);
+  --sidebar-foreground: var(--ink);
+  --sidebar-primary: var(--jm-action);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: #edf3ff;
+  --sidebar-accent-foreground: var(--jm-action);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--jm-action);
 }
 
-
 .dark {
-  /* Dark mode institucional — derivado do navy da marca (#000038), sem cinzas
-   * estranhos à identidade. Canvas azul quase preto, três níveis reais de
-   * superfície em navy. Ciano exclusivo para CTA, foco, seleção e item ativo. */
-  --surface-1: oklch(0.203 0.077 277);   /* #0C0C33 — seções, colunas, cabeçalho */
-  --surface-2: oklch(0.253 0.096 277);   /* #151548 — cartões, campos, tabelas */
-  --surface-3: oklch(0.305 0.100 277);   /* hover, popovers, aba ativa */
-
-  --background: oklch(0.148 0.058 277);  /* #06061F — canvas navy quase preto */
-  --foreground: oklch(0.980 0.006 250);  /* texto principal quase branco */
-  --meta-foreground: oklch(0.755 0.026 260);  /* metadados — AA sobre s1/s2 */
+  /* Superfícies grafite. As cores dos arquivos de marca permanecem fixas. */
+  --background: #13161b;
+  --surface-1: #191d23;
+  --surface-2: #1e232b;
+  --surface-3: #282f39;
+  --foreground: #ebedf2;
+  --ink: #f6f8fc;
+  --meta-foreground: #a4aebd;
   --header: var(--surface-1);
   --card: var(--surface-2);
   --card-foreground: var(--foreground);
-  --popover: var(--surface-3);
+  --popover: #232933;
   --popover-foreground: var(--foreground);
-  --primary: var(--brand-cyan);
-  --primary-foreground: var(--brand-navy);
+  --jm-action: #9abbff;
+  --primary: var(--jm-action);
+  --primary-foreground: #0b1b39;
   --secondary: var(--surface-2);
   --secondary-foreground: var(--foreground);
-  --muted: var(--surface-1);
-  --muted-foreground: oklch(0.800 0.024 260);   /* AA sobre surface-1/2 */
+  --muted: var(--surface-2);
+  --muted-foreground: #acb5c4;
   --accent: var(--surface-3);
-  --accent-foreground: var(--foreground);
-  /* Vermelho legível como texto sobre navy (AA) e como fundo com texto escuro. */
-  --destructive: oklch(0.735 0.165 25);
-  --destructive-foreground: oklch(0.16 0.060 277);
-  --border: oklch(0.430 0.075 277);      /* borda visível sobre navy (>=3:1) */
-  --input: oklch(0.495 0.080 277);       /* campos parecem campos */
-  --ring: var(--brand-cyan);
-  --chart-1: var(--brand-cyan);
-  --chart-2: oklch(0.78 0.110 235);
-  --chart-3: oklch(0.68 0.120 205);
-  --chart-4: oklch(0.58 0.115 268);
-  --chart-5: oklch(0.86 0.060 220);
-  /* Barra lateral: navy puro #000038, um degrau abaixo do canvas navy. */
-  --sidebar: var(--brand-navy);
-  --sidebar-foreground: oklch(1 0 0);
-  --sidebar-primary: var(--brand-cyan);
-  --sidebar-primary-foreground: var(--brand-navy);
-  --sidebar-accent: color-mix(in oklab, #ffffff 14%, var(--brand-navy));
-  --sidebar-accent-foreground: oklch(1 0 0);
-  --sidebar-border: oklch(1 0 0 / 18%);
-  --sidebar-ring: var(--brand-cyan);
-
+  --accent-foreground: var(--ink);
+  --destructive: #ff9289;
+  --destructive-foreground: #29100e;
+  --border: #353d49;
+  --input: #637081;
+  --ring: var(--jm-action);
+  --chart-1: var(--jm-action);
+  --chart-2: #86d7dc;
+  --chart-3: #bac4df;
+  --chart-4: #7698e0;
+  --chart-5: #d6e8fa;
+  --sidebar: var(--surface-1);
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--jm-action);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: #25334a;
+  --sidebar-accent-foreground: var(--ink);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--jm-action);
 }
 
 @layer base {
@@ -461,4 +445,89 @@
     width: 0;
     height: 0;
   }
+}
+
+
+/* Navegação móvel dentro do fluxo, com espaço reservado para a área segura. */
+@media (width < 64rem) {
+  .jm-tabs {
+    display: flex;
+    flex: none;
+    align-items: stretch;
+    padding: 0 4px env(safe-area-inset-bottom, 0);
+    border-top: 1px solid var(--border);
+    background: var(--header);
+  }
+  .jm-tab {
+    flex: 1 1 0;
+    display: flex;
+    min-width: 0;
+    min-height: 60px;
+    gap: 4px;
+    justify-content: center;
+    align-items: center;
+    flex-direction: column;
+    color: var(--muted-foreground);
+    font-size: 12px;
+    font-weight: 550;
+    line-height: 1.2;
+    transition: color 150ms;
+  }
+  .jm-tab:is([aria-current=page],[aria-expanded=true],:active) { color: var(--primary); font-weight: 700; }
+  .jm-tab > svg { width: 20px; height: 20px; }
+}
+
+/* Painel diário. A cor de interação é separada das cores fixas da marca. */
+
+
+.jm-day :is(h1,h2,.jm-row-title) { color:var(--ink); }
+.jm-tabs .jm-tab:is([aria-current=page],[aria-expanded=true]) { color: var(--jm-action); }
+.jm-day h2 { font: 600 1.0625rem/1.35 var(--font-heading); letter-spacing:-.025em; }
+.jm-stats {
+  display:grid;
+  grid-template-columns:repeat(4, minmax(0,1fr));
+  background:var(--card);
+  border-block:1px solid var(--border);
+  padding-block:12px;
+}
+.jm-stat {
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:3px;
+  min-width:0;
+  cursor:pointer;
+}
+.jm-stat + .jm-stat { border-left:1px solid var(--border); }
+.jm-stat-value { font:600 1.45rem/1.25 var(--font-heading); letter-spacing:-.04em; font-variant-numeric:tabular-nums; }
+.jm-stat-label { display:flex; align-items:center; gap:7px; font-size:.75rem; font-weight:500; color:var(--muted-foreground); }
+.jm-list { min-width:0; }
+.jm-list > header { display:flex; align-items:center; justify-content:space-between; gap:6px; padding-bottom:4px; }
+.jm-list > ul { border-block:1px solid var(--border); }
+.jm-list li { padding:15px 0; }
+.jm-list li + li { border-top:1px solid color-mix(in srgb,var(--border) 72%,transparent); }
+.jm-row-title { font-size: .9375rem; line-height:1.45; font-weight:600; letter-spacing:-.012em; overflow-wrap:anywhere; }
+.jm-case-link { display:block; width:fit-content; max-width:100%; margin-top:3px; font-size:.8125rem; color:var(--muted-foreground); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.jm-case-link svg { margin-inline-start:4px; }
+.jm-row-action {
+  cursor:pointer; display:inline-flex; align-items:center; justify-content:center;
+  gap:6px; min-width:42px; min-height:42px; border-radius:6px; flex:none;
+  color:var(--muted-foreground); background:var(--muted);
+  font-size:13px; font-weight:600;
+}
+.jm-row-action svg { width:18px; height:18px; }
+.jm-row-action span { display:none; }
+.jm-empty { color:var(--muted-foreground); padding:20px 0; border-block:1px solid var(--border); font-size:14px; }
+.jm-day :is(.jm-row-action,.jm-case-link,.jm-stat):is(:hover,:focus-visible) { color:var(--jm-action); }
+.jm-day :is(button,a):focus-visible { outline:2px solid var(--jm-action); outline-offset:2px; }
+@media (width >= 48rem) {
+  .jm-stats { padding-block:18px; }
+  .jm-stat { align-items:flex-start; padding-inline:clamp(12px,1.6vw,26px); }
+  .jm-stat-label { font-size:.825rem; text-align:left; }
+  .jm-stat-value { font-size:1.65rem; }
+  .jm-day h2 { font-size:1.125rem; }
+  .jm-row-action { padding-inline:12px; }
+  .jm-row-action span { display:inline; }
+  .jm-row-title { font-size:1rem; }
 }

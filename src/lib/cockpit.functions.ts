@@ -4,6 +4,7 @@ import { requireOrg } from "@/lib/org-middleware";
 import {
   buildPriorities,
   computeIndicators,
+  isFailedDocument,
   rankCases,
   scopeDocuments,
   scopeEvents,
@@ -142,11 +143,7 @@ export const getCockpit = createServerFn({ method: "POST" })
 
     const jobs = jobsRes.error ? [] : (jobsRes.data ?? []);
     const errorByDoc = new Map<string, string | null>();
-    let running = 0;
-    let queued = 0;
     for (const j of jobs) {
-      if (j.status === "running") running += 1;
-      if (j.status === "queued") queued += 1;
       if (j.status === "error") {
         errorByDoc.set(j.document_id as string, (j.last_error_message as string | null) ?? null);
       }
@@ -159,14 +156,17 @@ export const getCockpit = createServerFn({ method: "POST" })
 
     const myCaseIds = new Set<string>([
       ...allCases.filter((c) => c.created_by_user_id === userId).map((c) => c.id),
-      ...((accessRes.error ? [] : (accessRes.data ?? [])).map((r) => r.case_id as string)),
+      ...(accessRes.error ? [] : (accessRes.data ?? [])).map((r) => r.case_id as string),
     ]);
 
     const tasks = scopeTasks(allTasks, scope, userId);
     const events = scopeEvents(allEvents, scope, userId, myCaseIds);
     const documents = scopeDocuments(allDocs, scope, userId, myCaseIds);
-    const cases =
-      scope === "org" ? allCases : allCases.filter((c) => myCaseIds.has(c.id));
+    const inScope = new Set(documents.map((d) => d.id));
+    const visibleJobs = jobs.filter((j) => inScope.has(j.document_id));
+    const running = visibleJobs.filter((j) => j.status === "running").length;
+    const queued = visibleJobs.filter((j) => j.status === "queued").length;
+    const cases = scope === "org" ? allCases : allCases.filter((c) => myCaseIds.has(c.id));
 
     const caseTitleById = new Map(allCases.map((c) => [c.id, c.title]));
 
@@ -178,7 +178,6 @@ export const getCockpit = createServerFn({ method: "POST" })
       cases: allCases,
       memberNames,
       now,
-      limit: 25,
     });
     const agenda = upcomingAgenda({ events, tasks, cases: allCases, now });
     const rankedCases = rankCases({
@@ -192,7 +191,7 @@ export const getCockpit = createServerFn({ method: "POST" })
     });
 
     const failed = documents
-      .filter((d) => d.processing_status === "error" || d.processing_status === "split_failed")
+      .filter(isFailedDocument)
       .slice(0, 6)
       .map((d) => ({
         documentId: d.id,

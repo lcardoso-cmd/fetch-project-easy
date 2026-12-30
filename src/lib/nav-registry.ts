@@ -77,28 +77,23 @@ export const NAV_SECTIONS: Record<NavSectionKey, NavEntry> = {
     base: "Trabalho jurídico do dia a dia.",
   },
   modules: {
-    base: "Módulos complementares contratados pelo escritório.",
+    base: "Consultoria técnica da B2B e área comercial do escritório.",
   },
   workspace: {
-    base:
-      "Seu espaço pessoal: painel, tarefas, conversas, agenda e documentos.",
+    base: "Seu espaço pessoal: painel, tarefas, conversas, agenda e documentos.",
   },
   practice: {
-    base:
-      "Trabalho jurídico: casos, peças e pareceres técnicos contratados.",
+    base: "Trabalho jurídico: casos, peças e pareceres técnicos contratados.",
   },
   business: {
-    base:
-      "Área comercial e de marketing do escritório.",
+    base: "Área comercial e de marketing do escritório.",
   },
   office: {
-    base:
-      "Gestão do escritório: equipe e configurações.",
+    base: "Gestão do escritório: equipe e configurações.",
     requires: "members.view",
   },
   platform: {
-    base:
-      "Operação B2B da JurisMind — clientes, usuários, credenciais e métricas do SaaS.",
+    base: "Operação B2B da JurisMind — clientes, usuários, credenciais e métricas do SaaS.",
     platformRole: "platform_admin",
   },
 };
@@ -115,7 +110,6 @@ export const NAV_ENTRIES: Record<NavKey, NavEntry> = {
   help: { base: "Ajuda e explicação de acessos." },
   cases: {
     base: "Casos, clientes e documentos vinculados.",
-
   },
   "my-tasks": { base: "Suas tarefas pessoais." },
   inbox: { base: "Conversas internas do escritório." },
@@ -126,7 +120,6 @@ export const NAV_ENTRIES: Record<NavKey, NavEntry> = {
   },
   "expert-opinion": {
     base: "Solicitação e acompanhamento de pareceres técnicos elaborados pela B2B Consulting.",
-
   },
 
   // Negócio
@@ -144,7 +137,7 @@ export const NAV_ENTRIES: Record<NavKey, NavEntry> = {
   },
 
   "hire-b2b": {
-    base: "Contrate assistência técnica, auditoria de cálculos, pareceres e finanças forense direto da B2B Consulting.",
+    base: "Consulte os serviços técnicos da B2B e acompanhe seus pedidos de proposta.",
     requires: "services.view",
   },
 

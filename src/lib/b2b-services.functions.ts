@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { requireOrg } from "@/lib/org-middleware";
+import { requireOrg, requireOrgPermission } from "@/lib/org-middleware";
 
 export const B2B_REQUEST_STATUSES = [
   "novo",
@@ -112,7 +112,7 @@ const CreateSchema = z.object({
 });
 
 export const createB2bRequest = createServerFn({ method: "POST" })
-  .middleware([requireOrg])
+  .middleware([requireOrgPermission("services.request")])
   .inputValidator((i: unknown) => CreateSchema.parse(i))
   .handler(async ({ data, context }) => {
     const { data: row, error } = await context.supabase
@@ -142,7 +142,7 @@ export const createB2bRequest = createServerFn({ method: "POST" })
   });
 
 export const listMyB2bRequests = createServerFn({ method: "GET" })
-  .middleware([requireOrg])
+  .middleware([requireOrgPermission("services.view")])
   .inputValidator((i: unknown) =>
     z
       .object({
@@ -158,6 +158,7 @@ export const listMyB2bRequests = createServerFn({ method: "GET" })
     let q = context.supabase
       .from("b2b_service_requests")
       .select("*", { count: "exact" })
+      .eq("organization_id", context.organizationId)
       .eq("requester_user_id", context.userId)
       .order("created_at", { ascending: false })
       .range(offset, offset + limit - 1);
@@ -195,9 +196,7 @@ export const listAllB2bRequests = createServerFn({ method: "GET" })
 
 export const getB2bRequest = createServerFn({ method: "GET" })
   .middleware([requireOrg])
-  .inputValidator((i: unknown) =>
-    z.object({ id: z.string().uuid() }).parse(i),
-  )
+  .inputValidator((i: unknown) => z.object({ id: z.string().uuid() }).parse(i))
   .handler(async ({ data, context }) => {
     const [reqRes, eventsRes, attRes] = await Promise.all([
       context.supabase.from("b2b_service_requests").select("*").eq("id", data.id).maybeSingle(),
@@ -216,8 +215,8 @@ export const getB2bRequest = createServerFn({ method: "GET" })
     if (!reqRes.data) throw new Error("Solicitação não encontrada");
     return {
       request: reqRes.data as B2bServiceRequest,
-      events: ((eventsRes.data ?? []) as B2bServiceRequestEvent[]),
-      attachments: ((attRes.data ?? []) as B2bServiceRequestAttachment[]),
+      events: (eventsRes.data ?? []) as B2bServiceRequestEvent[],
+      attachments: (attRes.data ?? []) as B2bServiceRequestAttachment[],
     };
   });
 
@@ -289,7 +288,7 @@ const RegisterAttSchema = z.object({
 });
 
 export const registerB2bAttachment = createServerFn({ method: "POST" })
-  .middleware([requireOrg])
+  .middleware([requireOrgPermission("services.request")])
   .inputValidator((i: unknown) => RegisterAttSchema.parse(i))
   .handler(async ({ data, context }) => {
     const { data: row, error } = await context.supabase

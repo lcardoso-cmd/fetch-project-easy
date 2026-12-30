@@ -4,11 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, CheckCircle2, FileSearch, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Progress } from "@/components/ui/progress";
 import { listPendingIntakeDocuments } from "@/lib/intake.functions";
 import {
@@ -30,7 +26,8 @@ export function IntakeStatusDock() {
   });
 
   const documents = useMemo(
-    () => (query.data ?? []).filter((row) => row.status !== "cancelled" && row.status !== "converted"),
+    () =>
+      (query.data ?? []).filter((row) => row.status !== "cancelled" && row.status !== "converted"),
     [query.data],
   );
   if (documents.length === 0) return null;
@@ -39,14 +36,14 @@ export function IntakeStatusDock() {
   const hasError = documents.some((row) => row.status === "error");
 
   return (
-    <div className="fixed bottom-20 right-4 z-40 lg:bottom-4 lg:right-[4.5rem]">
+    <div className="shrink-0">
       <Popover>
         <PopoverTrigger asChild>
           <Button
             type="button"
             size="icon"
-            variant="secondary"
-            className="relative size-12 rounded-full border shadow-lg"
+            variant="ghost"
+            className="relative size-10 text-foreground/85"
             aria-label="Acompanhar análise do novo caso"
           >
             {activeCount > 0 ? (
@@ -56,12 +53,12 @@ export function IntakeStatusDock() {
             ) : (
               <CheckCircle2 className="size-5" />
             )}
-            <span className="absolute -right-1 -top-1 flex size-5 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
+            <span className="absolute right-0 top-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold text-primary-foreground">
               {documents.length}
             </span>
           </Button>
         </PopoverTrigger>
-        <PopoverContent side="top" align="end" className="w-[min(22rem,calc(100vw-2rem))] p-3">
+        <PopoverContent side="bottom" align="end" className="w-[min(22rem,calc(100vw-2rem))] p-3">
           <div className="mb-3 flex items-center gap-2">
             <FileSearch className="size-4 text-primary" />
             <p className="text-sm font-semibold">Análise do novo caso</p>
@@ -74,12 +71,22 @@ export function IntakeStatusDock() {
                 <div key={row.id} className="space-y-2 border-t pt-3 first:border-t-0 first:pt-0">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-medium" title={row.filename}>{row.filename}</p>
-                      <p className={row.status === "error" ? "text-sm text-destructive" : "text-sm text-muted-foreground"}>
+                      <p className="truncate text-sm font-medium" title={row.filename}>
+                        {row.filename}
+                      </p>
+                      <p
+                        className={
+                          row.status === "error"
+                            ? "text-sm text-destructive"
+                            : "text-sm text-muted-foreground"
+                        }
+                      >
                         {INTAKE_STATUS_LABEL[status] ?? "Aguardando análise"}
                       </p>
                     </div>
-                    {active && <Loader2 className="mt-0.5 size-4 shrink-0 animate-spin text-primary" />}
+                    {active && (
+                      <Loader2 className="mt-0.5 size-4 shrink-0 animate-spin text-primary" />
+                    )}
                   </div>
                   <Progress value={INTAKE_STATUS_PROGRESS[status] ?? 10} className="h-1.5" />
                   <Button asChild size="sm" variant="outline" className="w-full">

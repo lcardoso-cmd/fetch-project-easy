@@ -3,6 +3,7 @@ import {
   buildPriorities,
   computeIndicators,
   isFailedDocument,
+  isProcessingDocument,
   isOverdueTask,
   normalizeTitle,
   rankCases,
@@ -77,7 +78,10 @@ describe("indicadores", () => {
       task({ id: "c" }), // aberta sem prazo
       task({ id: "d", status: "done", due_date: "2026-09-01T10:00:00.000Z" }),
     ];
-    const events = [event({ id: "e1" }), event({ id: "e2", starts_at: "2026-09-20T10:00:00.000Z" })];
+    const events = [
+      event({ id: "e1" }),
+      event({ id: "e2", starts_at: "2026-09-20T10:00:00.000Z" }),
+    ];
     const docs = [doc({ id: "d1", processing_status: "error" }), doc({ id: "d2" })];
 
     const ind = computeIndicators({ tasks, events, documents: docs, now: NOW });
@@ -224,4 +228,27 @@ describe("normalização de títulos", () => {
     expect(normalizeTitle("CASO EXEMPLO DE TESTE")).toBe("Caso Exemplo De Teste");
     expect(normalizeTitle("Caso Silva vs. Souza")).toBe("Caso Silva vs. Souza");
   });
+});
+
+it("distingue falha detalhada, pausa e processamento em curso", () => {
+  const failed = doc({ processing_status: "error:parser" });
+  expect(isFailedDocument(failed)).toBe(true);
+  expect(isProcessingDocument(failed)).toBe(false);
+  for (const processing_status of ["partial", "empty", "cancelled", "paused", "ready"]) {
+    expect(isProcessingDocument(doc({ processing_status }))).toBe(false);
+  }
+  expect(isProcessingDocument(doc({ processing_status: "extracting" }))).toBe(true);
+});
+
+it("distingue documento na fila de leitura em andamento sem exibir erro antigo", () => {
+  const [item] = buildPriorities({
+    tasks: [],
+    events: [],
+    cases: [],
+    memberNames: {},
+    now: NOW,
+    documents: [doc({ processing_status: "queued", error_message: "anterior" })],
+  });
+  expect(item.state).toBe("queued");
+  expect(item.reason).toBeNull();
 });
