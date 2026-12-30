@@ -18,18 +18,21 @@ export function useChatViewport(input: RefObject<HTMLTextAreaElement | null>) {
     };
     const layout = () => {
       if (!frame || !editor) return;
+      // Ler a geometria antes de mudar o layout. Ativar a posição fixa
+      // sem altura, mesmo por uma medição, pode zerar a rolagem da conversa.
+      const { height, offsetTop, scale } = viewport;
       // Nunca interferir no zoom manual. Android também pode redimensionar a janela.
-      const compact = viewport.height < 520 && navigator.maxTouchPoints > 0;
+      const compact = height < 520 && navigator.maxTouchPoints > 0;
       if (
-        Math.abs(viewport.scale - 1) > 0.02 ||
-        (!compact && window.innerHeight - viewport.height < 90)
+        Math.abs(scale - 1) > 0.02 ||
+        (!compact && window.innerHeight - height < 90)
       ) {
         clear();
         return;
       }
-      frame.dataset.jmKeyboard = viewport.height < 350 ? "small" : "open";
-      frame.style.setProperty("--jm-visible-height", Math.floor(viewport.height) + "px");
-      frame.style.setProperty("--jm-visible-top", Math.max(0, viewport.offsetTop) + "px");
+      frame.style.setProperty("--jm-visible-height", Math.floor(height) + "px");
+      frame.style.setProperty("--jm-visible-top", Math.max(0, offsetTop) + "px");
+      frame.dataset.jmKeyboard = height < 350 ? "small" : "open";
       const main = editor.closest("main");
       if (main && main.scrollTop && editor.closest(".jm-case-chat,.jm-assistant,.jm-team-page")) {
         main.scrollTop = 0;
