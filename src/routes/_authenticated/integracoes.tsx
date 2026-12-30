@@ -198,14 +198,14 @@ function IntegrationsPage() {
         <Card>
           <CardHeader>
             <CardTitle className="font-heading flex flex-wrap items-center gap-2">
-              <FileSearch className="h-5 w-5" /> Publicações processuais
+              <FileSearch className="h-5 w-5" /> Radar de processos
             </CardTitle>
             <CardDescription>
-              Cadastre termos de pesquisa e consulte o histórico de captura de publicações.
+              Consulte as publicações oficiais da sua OAB no DJEN e identifique os processos já cadastrados.
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <Button asChild variant="outline"><Link to="/publicacoes">Consultar publicações</Link></Button>
+            <Button asChild variant="outline"><Link to="/publicacoes">Abrir Radar</Link></Button>
           </CardContent>
         </Card>
       </div>

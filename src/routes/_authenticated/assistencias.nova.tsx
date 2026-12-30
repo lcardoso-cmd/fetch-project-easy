@@ -1,3 +1,4 @@
+import {displayCnj, exactCnj} from "@/lib/publications/radar";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -66,6 +67,10 @@ import {
 } from "@/lib/documents/pdf-splitter";
 
 export const Route = createFileRoute("/_authenticated/assistencias/nova")({
+  validateSearch:(raw:Record<string,unknown>):{radar?:string;vara?:string}=>{
+    const cnj=typeof raw.radar==="string"?exactCnj(raw.radar):null;
+    return cnj?{radar:cnj,vara:typeof raw.vara==="string"?raw.vara.slice(0,200):undefined}:{};
+  },
   component: NewCasePage,
 });
 
@@ -151,8 +156,9 @@ function NewCasePage() {
     setTitleAuto(false);
   };
   const [clientName, setClientName] = useState("");
-  const [caseNumber, setCaseNumber] = useState("");
-  const [jurisdiction, setJurisdiction] = useState("");
+  const fromRadar=Route.useSearch();
+  const [caseNumber, setCaseNumber] = useState(fromRadar.radar?displayCnj(fromRadar.radar):"");
+  const [jurisdiction, setJurisdiction] = useState(fromRadar.vara??"");
   const [caseType, setCaseType] = useState<string>("");
   const [description, setDescription] = useState("");
   const [parties, setParties] = useState<Party[]>([]);
@@ -848,7 +854,7 @@ function NewCasePage() {
         </Button>
         <h1 className="text-page-title text-[var(--ink)] [overflow-wrap:anywhere]">Novo caso</h1>
         <p className="mt-1 text-muted-foreground">
-          Preencha os dados abaixo ou comece por um documento.
+          {fromRadar.radar?"Dados do Radar carregados. Confira o processo, identifique o cliente e complete o cadastro.":"Preencha os dados abaixo ou comece por um documento."}
         </p>
       </div>
 

@@ -28,6 +28,7 @@ import { createUploadSignedUrl } from "@/lib/documents.functions";
 
 type Props = {
   caseId: string | null;
+  proposalId?:string;
   userId: string | undefined;
   onSuggestFields: (fields: ExtractedProposalFields) => void;
 };
@@ -49,7 +50,7 @@ function humanSize(bytes: number) {
   return `${n.toFixed(n >= 10 || i === 0 ? 0 : 1)} ${units[i]}`;
 }
 
-export function ProposalAttachmentsPanel({ caseId, userId, onSuggestFields }: Props) {
+export function ProposalAttachmentsPanel({ caseId,proposalId, userId, onSuggestFields }: Props) {
   const qc = useQueryClient();
   const listFn = useServerFn(listProposalAttachments);
   const registerFn = useServerFn(registerProposalAttachment);
@@ -61,10 +62,10 @@ export function ProposalAttachmentsPanel({ caseId, userId, onSuggestFields }: Pr
   const [showList, setShowList] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const queryKey = ["proposal-attachments", caseId ?? "none"];
+  const queryKey = ["proposal-attachments", caseId ?? "none",proposalId??"none"];
   const attachmentsQ = useQuery({
     queryKey,
-    queryFn: () => listFn({ data: { case_id: caseId } }),
+    queryFn: () => listFn({ data: { case_id: caseId,proposal_id:proposalId } }),
   });
   const attachments = attachmentsQ.data ?? [];
 
@@ -129,7 +130,7 @@ export function ProposalAttachmentsPanel({ caseId, userId, onSuggestFields }: Pr
         }
         const registered = await registerFn({
           data: {
-            case_id: caseId,
+            case_id: caseId,proposal_id:proposalId,
             filename: file.name,
             file_type: contentType,
             file_size: file.size,

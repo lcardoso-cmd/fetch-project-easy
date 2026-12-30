@@ -6,13 +6,30 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Megaphone, Loader2, Copy, Download, Image as ImageIcon, MessageCircle, RefreshCw, FileText } from "lucide-react";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Megaphone,
+  Loader2,
+  Copy,
+  Download,
+  Image as ImageIcon,
+  MessageCircle,
+  RefreshCw,
+  FileText,
+} from "lucide-react";
 import { toast } from "sonner";
 import { generateMarketing, generateMarketingImages } from "@/lib/generators.functions";
 import { RichTextEditor } from "@/components/chat/rich-text-editor";
 import { markdownToHtml } from "@/lib/markdown-to-html";
-import { supabase } from "@/integrations/supabase/client";
+import { downloadBlob as downloadFromApi } from "@/lib/download-artifact";
+import { marketingCards } from "@/lib/marketing-card";
+import { sanitizeProposalHtml } from "@/lib/sanitize-html";
 
 export const Route = createFileRoute("/_authenticated/marketing")({
   component: MarketingPage,
@@ -20,31 +37,6 @@ export const Route = createFileRoute("/_authenticated/marketing")({
 
 type Format = "post-linkedin" | "post-instagram" | "artigo-blog" | "newsletter";
 type Tone = "autoridade" | "educativo" | "provocativo" | "acolhedor";
-
-async function downloadFromApi(url: string, body: unknown, filename: string) {
-  const headers: Record<string, string> = { "Content-Type": "application/json" };
-  try {
-    const { data } = await supabase.auth.getSession();
-    const token = data.session?.access_token;
-    if (token) headers.Authorization = `Bearer ${token}`;
-  } catch {
-    /* segue */
-  }
-  const res = await fetch(url, { method: "POST", headers, body: JSON.stringify(body) });
-  if (!res.ok) {
-    toast.error(`Falha ao gerar arquivo (${res.status})`);
-    return;
-  }
-  const blob = await res.blob();
-  const objUrl = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = objUrl;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  URL.revokeObjectURL(objUrl);
-}
 
 function b64ToBlob(b64: string, mime = "image/png"): Blob {
   const bin = atob(b64);
@@ -76,21 +68,23 @@ async function sendToWhatsApp(text: string, imageB64: string, filename: string) 
     try {
       await nav.share({ text, files: [file] });
       return;
-    } catch {
-      /* usuário cancelou ou falhou — cai no fallback */
+    } catch (error) {
+      if (error instanceof Error && error.name === "AbortError") return;
     }
   }
   // Fallback desktop: baixa a imagem, copia o texto e abre wa.me com o texto.
   downloadBlobAs(blob, filename);
+  let copied = false;
   try {
     await navigator.clipboard.writeText(text);
+    copied = true;
   } catch {
-    /* ok */
+    /* O texto segue no link. */
   }
   const url = `https://wa.me/?text=${encodeURIComponent(text)}`;
   window.open(url, "_blank", "noopener,noreferrer");
-  toast.info("Imagem baixada e texto copiado", {
-    description: "Anexe a imagem manualmente no WhatsApp — o texto já está na sua área de transferência.",
+  toast.info(copied ? "Imagem baixada e texto copiado" : "Imagem baixada", {
+    description: "Anexe a imagem no WhatsApp e confira o texto antes de enviar.",
   });
 }
 
@@ -113,14 +107,13 @@ function ImageArtCard({
       <div className="mb-3 flex items-center justify-between">
         <p className="text-sm font-semibold">{title}</p>
       </div>
-      <div className={`${aspectClass} mx-auto w-full max-w-2xl overflow-hidden rounded-md border bg-muted`}>
+      <div
+        className={`${aspectClass} mx-auto w-full max-w-2xl overflow-hidden rounded-md border bg-muted`}
+      >
         <img src={src} alt={title} className="h-full w-full object-cover" />
       </div>
       <div className="mt-4 flex flex-wrap justify-center gap-3">
-        <Button
-          variant="outline"
-          onClick={() => downloadBlobAs(b64ToBlob(b64), filename)}
-        >
+        <Button variant="outline" onClick={() => downloadBlobAs(b64ToBlob(b64), filename)}>
           <Download className="mr-2 h-4 w-4" /> Baixar PNG
         </Button>
         <Button onClick={() => sendToWhatsApp(captionText, b64, filename)}>
@@ -150,17 +143,21 @@ function MarketingPage() {
     tone: "educativo",
   });
 
-  const captionText = useMemo(
-    () => outputHtml.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim(),
-    [outputHtml],
-  );
+  const captionText = useMemo(() => {
+    if (!outputHtml || typeof document === "undefined") return "";
+    const tmp = document.createElement("div");
+    tmp.innerHTML = sanitizeProposalHtml(outputHtml).replace(
+      /<br\s*\/?>|<\/(?:p|div|li|h[1-6])>/gi,
+      "\n",
+    );
+    return (tmp.textContent ?? "").replace(/\n{3,}/g, "\n\n").trim();
+  }, [outputHtml]);
 
   const generateImagesFor = async (topic: string, tone: Tone, content: string) => {
     setLoadingImages(true);
-    setImages(null);
     try {
-      const r = await genImages({ data: { topic, tone, content } });
-      setImages({ i16: r.image_16x9_b64, i9: r.image_9x16_b64 });
+      const r = await genImages({ data: { topic, tone, content: content.slice(0, 8000) } });
+      setImages(await marketingCards(topic, r));
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Falha ao gerar imagens");
     } finally {
@@ -175,14 +172,12 @@ function MarketingPage() {
       return;
     }
     setLoading(true);
-    setOutputHtml("");
-    setImages(null);
     try {
       const r = await gen({ data: form });
-      const html = markdownToHtml(r.content);
+      const html = sanitizeProposalHtml(markdownToHtml(r.content));
+      if (!html.trim()) throw new Error("A resposta veio vazia.");
+      setImages(null);
       setOutputHtml(html);
-      // Dispara imagens em paralelo passando o texto gerado como contexto.
-      void generateImagesFor(form.topic, form.tone, html);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Falha ao gerar");
     } finally {
@@ -190,12 +185,19 @@ function MarketingPage() {
     }
   };
 
-  const filenameBase = form.topic.trim().slice(0, 40).replace(/[^\w-]+/g, "-").replace(/^-+|-+$/g, "") || "post";
+  const filenameBase =
+    form.topic
+      .trim()
+      .slice(0, 40)
+      .replace(/[^\w-]+/g, "-")
+      .replace(/^-+|-+$/g, "") || "post";
 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-page-title text-[var(--ink)] [overflow-wrap:anywhere]">Marketing jurídico</h1>
+        <h1 className="text-page-title text-[var(--ink)] [overflow-wrap:anywhere]">
+          Marketing jurídico
+        </h1>
         <p className="mt-1 text-muted-foreground">
           Prepare textos e artes para revisão pelo escritório.
         </p>
@@ -207,95 +209,138 @@ function MarketingPage() {
             <CardTitle className="font-heading flex items-center gap-2">
               <Megaphone className="h-5 w-5" /> Briefing
             </CardTitle>
-            <CardDescription>Tema + formato + tom.</CardDescription>
+            <CardDescription>Defina o assunto, o público e o tom do texto.</CardDescription>
           </CardHeader>
           <CardContent>
             <form onSubmit={submit} className="space-y-4">
-              <div>
-                <Label>Tema</Label>
-                <Textarea
-                  rows={3}
-                  value={form.topic}
-                  onChange={(e) => setForm({ ...form, topic: e.target.value })}
-                  placeholder="Ex: novidades da reforma tributária para PMEs"
-                />
-              </div>
-              <div>
-                <Label>Formato</Label>
-                <Select
-                  value={form.format}
-                  onValueChange={(v) => setForm({ ...form, format: v as Format })}
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="post-linkedin">Post LinkedIn</SelectItem>
-                    <SelectItem value="post-instagram">Post Instagram</SelectItem>
-                    <SelectItem value="artigo-blog">Artigo de blog</SelectItem>
-                    <SelectItem value="newsletter">Newsletter</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div>
-                <Label>Público</Label>
-                <Input
-                  value={form.audience}
-                  onChange={(e) => setForm({ ...form, audience: e.target.value })}
-                />
-              </div>
-              <div>
-                <Label>Tom</Label>
-                <Select value={form.tone} onValueChange={(v) => setForm({ ...form, tone: v as Tone })}>
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="autoridade">Autoridade</SelectItem>
-                    <SelectItem value="educativo">Educativo</SelectItem>
-                    <SelectItem value="provocativo">Provocativo</SelectItem>
-                    <SelectItem value="acolhedor">Acolhedor</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <Button type="submit" disabled={loading} className="w-full">
-                {loading ? (
-                  <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    Gerando...
-                  </>
-                ) : (
-                  "Gerar conteúdo + artes"
-                )}
-              </Button>
-              {outputHtml && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="w-full"
-                  disabled={loadingImages || !form.topic.trim()}
-                  onClick={() => generateImagesFor(form.topic, form.tone, outputHtml)}
-                >
-                  {loadingImages ? (
+              <fieldset className="space-y-4 min-w-0" disabled={loading || loadingImages}>
+                <div>
+                  <Label>Tema</Label>
+                  <Textarea
+                    rows={3}
+                    maxLength={500}
+                    value={form.topic}
+                    onChange={(e) => setForm({ ...form, topic: e.target.value })}
+                    placeholder="Ex: novidades da reforma tributária para PMEs"
+                  />
+                </div>
+                <div>
+                  <Label>Formato</Label>
+                  <Select
+                    value={form.format}
+                    onValueChange={(v) => setForm({ ...form, format: v as Format })}
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="post-linkedin">Post LinkedIn</SelectItem>
+                      <SelectItem value="post-instagram">Post Instagram</SelectItem>
+                      <SelectItem value="artigo-blog">Artigo de blog</SelectItem>
+                      <SelectItem value="newsletter">Newsletter</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <Label>Público</Label>
+                  <Input
+                    maxLength={300}
+                    value={form.audience}
+                    onChange={(e) => setForm({ ...form, audience: e.target.value })}
+                  />
+                </div>
+                <div>
+                  <Label>Tom</Label>
+                  <Select
+                    value={form.tone}
+                    onValueChange={(v) => setForm({ ...form, tone: v as Tone })}
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="autoridade">Autoridade</SelectItem>
+                      <SelectItem value="educativo">Educativo</SelectItem>
+                      <SelectItem value="provocativo">Provocativo</SelectItem>
+                      <SelectItem value="acolhedor">Acolhedor</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <Button type="submit" disabled={loading} className="w-full">
+                  {loading ? (
                     <>
                       <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                      Regerando imagens...
+                      Gerando...
                     </>
                   ) : (
-                    <>
-                      <RefreshCw className="mr-2 h-4 w-4" />
-                      Regerar imagens
-                    </>
+                    "Gerar texto com IA"
                   )}
                 </Button>
-              )}
+                {!outputHtml && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="w-full"
+                    onClick={() => setOutputHtml("<p></p>")}
+                  >
+                    Escrever sem IA
+                  </Button>
+                )}
+                {outputHtml && (
+                  <Button
+                    type="button"
+                    className="w-full"
+                    variant="outline"
+                    disabled={!form.topic.trim()}
+                    onClick={async () => {
+                      setLoadingImages(true);
+                      try {
+                        setImages(await marketingCards(form.topic));
+                      } catch (e) {
+                        toast.error(e instanceof Error ? e.message : "Erro ao criar artes");
+                      } finally {
+                        setLoadingImages(false);
+                      }
+                    }}
+                  >
+                    Criar artes sem IA
+                  </Button>
+                )}
+                {outputHtml && (
+                  <p className="text-xs text-muted-foreground">
+                    A opção sem IA usa o tema como título. Gerar imagens com IA consome créditos
+                    adicionais.
+                  </p>
+                )}
+                {outputHtml && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="w-full"
+                    disabled={loadingImages || !form.topic.trim()}
+                    onClick={() => generateImagesFor(form.topic, form.tone, captionText)}
+                  >
+                    {loadingImages ? (
+                      <>
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        Gerando artes...
+                      </>
+                    ) : (
+                      <>
+                        <RefreshCw className="mr-2 h-4 w-4" />
+                        Gerar duas artes com IA
+                      </>
+                    )}
+                  </Button>
+                )}
+              </fieldset>
             </form>
           </CardContent>
         </Card>
 
         <div className="space-y-6">
           <Card>
-            <CardHeader className="flex flex-row items-center justify-between">
+            <CardHeader className="flex flex-row flex-wrap gap-3 items-center justify-between">
               <div>
                 <CardTitle className="font-heading flex items-center gap-2">
                   <FileText className="h-5 w-5" /> Conteúdo
@@ -307,9 +352,13 @@ function MarketingPage() {
                   <Button
                     size="sm"
                     variant="outline"
-                    onClick={() => {
-                      navigator.clipboard.writeText(captionText);
-                      toast.success("Texto copiado");
+                    onClick={async () => {
+                      try {
+                        await navigator.clipboard.writeText(captionText);
+                        toast.success("Texto copiado");
+                      } catch {
+                        toast.error("Selecione o texto no editor e copie manualmente.");
+                      }
                     }}
                   >
                     <Copy className="mr-1.5 h-4 w-4" /> Copiar
@@ -344,7 +393,12 @@ function MarketingPage() {
             </CardHeader>
             <CardContent>
               {outputHtml ? (
-                <RichTextEditor html={outputHtml} onChange={setOutputHtml} minHeight={320} />
+                <RichTextEditor
+                  html={outputHtml}
+                  onChange={(v) => setOutputHtml(v || "<p></p>")}
+                  changeDelayMs={0}
+                  minHeight={320}
+                />
               ) : (
                 <p className="text-sm text-muted-foreground">O conteúdo gerado aparecerá aqui.</p>
               )}
@@ -357,7 +411,8 @@ function MarketingPage() {
                 <ImageIcon className="h-5 w-5" /> Artes para publicação
               </CardTitle>
               <CardDescription>
-                Fundos sóbrios gerados por IA — 16:9 para LinkedIn/blog e 9:16 para stories/reels.
+                Formato horizontal (16:9) e vertical (9:16). Revise as imagens antes de
+                compartilhar.
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -369,7 +424,7 @@ function MarketingPage() {
               )}
               {!loadingImages && !images && (
                 <p className="text-sm text-muted-foreground">
-                  As artes aparecerão aqui após gerar o conteúdo.
+                  Crie as artes quando o texto estiver pronto.
                 </p>
               )}
               {images && (

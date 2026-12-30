@@ -49,6 +49,7 @@ export type PdfShareSnapshot = {
 };
 
 interface Props {
+ proposalId?:string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   snapshot: PdfShareSnapshot | null;
@@ -94,7 +95,7 @@ function shareStatus(s: ProposalShare): { label: string; tone: "ok" | "warn" | "
   return { label: "Ativo", tone: "ok" };
 }
 
-export function ShareProposalDialog({ open, onOpenChange, snapshot }: Props) {
+export function ShareProposalDialog({ open, onOpenChange, snapshot,proposalId }: Props) {
   const qc = useQueryClient();
   const createFn = useServerFn(createProposalShare);
   const listFn = useServerFn(listProposalShares);
@@ -102,8 +103,8 @@ export function ShareProposalDialog({ open, onOpenChange, snapshot }: Props) {
   const deleteFn = useServerFn(deleteProposalShare);
 
   const listQ = useQuery({
-    queryKey: ["proposal-shares"],
-    queryFn: () => listFn(),
+    queryKey: ["proposal-shares",proposalId??"none"],
+    queryFn: () => listFn({data:{proposal_id:proposalId}}),
     enabled: open,
     staleTime: 15_000,
   });
@@ -138,7 +139,7 @@ export function ShareProposalDialog({ open, onOpenChange, snapshot }: Props) {
         expires_in_days: days > 0 ? days : null,
         max_downloads: limitEnabled ? Number(maxDownloads) || null : null,
       };
-      return createFn({ data: payload });
+      return createFn({ data: {...payload,proposal_id:proposalId} });
     },
     onSuccess: async (share) => {
       setJustCreatedToken(share.token);

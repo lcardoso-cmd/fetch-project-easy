@@ -1,3 +1,6 @@
+import { useAccess } from "@/hooks/use-access";
+import { proposalFromFields } from "@/lib/proposal-template";
+import { sanitizeProposalHtml } from "@/lib/sanitize-html";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -7,7 +10,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   DropdownMenu,
@@ -17,7 +26,25 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Loader2, Copy, Download, FileText, Check, Trash2, History, Save, Cloud, CloudOff, Eraser, Settings2, Link2, ChevronLeft, ChevronRight, MoreHorizontal, Sparkles } from "lucide-react";
+import {
+  Loader2,
+  Copy,
+  Download,
+  FileText,
+  Check,
+  Trash2,
+  History,
+  Save,
+  Cloud,
+  CloudOff,
+  Eraser,
+  Settings2,
+  Link2,
+  ChevronLeft,
+  ChevronRight,
+  MoreHorizontal,
+  Sparkles,
+} from "lucide-react";
 import { toast } from "sonner";
 import { generateProposal } from "@/lib/generators.functions";
 import { getCases } from "@/lib/cases.functions";
@@ -30,12 +57,18 @@ import { ProposalVersionsDialog } from "@/components/proposal/proposal-versions-
 import { ProposalAttachmentsPanel } from "@/components/proposal/proposal-attachments-panel";
 import { ConvertToCasePopover } from "@/components/proposal/convert-to-case-popover";
 import { WordPreview } from "@/components/proposal/word-preview";
-import { ShareProposalDialog, type PdfShareSnapshot } from "@/components/proposal/share-proposal-dialog";
+import {
+  ShareProposalDialog,
+  type PdfShareSnapshot,
+} from "@/components/proposal/share-proposal-dialog";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { useAuth } from "@/hooks/use-auth";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { cn } from "@/lib/utils";
-import { listProposalAttachments, type ExtractedProposalFields } from "@/lib/proposal-attachments.functions";
+import {
+  listProposalAttachments,
+  type ExtractedProposalFields,
+} from "@/lib/proposal-attachments.functions";
 import {
   getProposalDraft,
   upsertProposalDraft,
@@ -56,8 +89,6 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 
-
-const LEGACY_DRAFT_KEY = "jurismind:proposal-draft:v1";
 const DRAFT_DEBOUNCE_MS = 2500;
 
 function formatSavedAt(ts: number): string {
@@ -68,7 +99,6 @@ function formatSavedAt(ts: number): string {
   const d = new Date(ts);
   return `às ${d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}`;
 }
-
 
 const proposalSchema = z.object({
   client_name: z.string().trim().min(2, "Informe o nome do cliente").max(200),
@@ -88,7 +118,6 @@ export const Route = createFileRoute("/_authenticated/propostas")({
   validateSearch: (s) => propostasSearchSchema.parse(s),
   component: ProposalPage,
 });
-
 
 const NO_CASE = "__none__";
 
@@ -145,6 +174,17 @@ const EMPTY: FormState = {
 };
 
 function ProposalPage() {
+  const { proposal } = Route.useSearch();
+  const { organization } = useAccess();
+  const { user } = useAuth();
+  return (
+    <ProposalEditor
+      key={[organization?.id, user?.id, proposal ?? "avulsa"].join("/")}
+      linkedProposalId={proposal}
+    />
+  );
+}
+function ProposalEditor({ linkedProposalId }: { linkedProposalId?: string }) {
   const gen = useServerFn(generateProposal);
   const getCasesFn = useServerFn(getCases);
   const getDraftFn = useServerFn(getProposalDraft);
@@ -180,11 +220,11 @@ function ProposalPage() {
   const [saving, setSaving] = useState(false);
   const [pending, setPending] = useState(false);
   const [syncError, setSyncError] = useState<string | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [hydrated, setHydrated] = useState(false);
   const [, forceTick] = useState(0);
   const [versionsOpen, setVersionsOpen] = useState(false);
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
-
 
   // Popover state para salvar versão com rótulo/descrição/fixar
   const [savePopoverOpen, setSavePopoverOpen] = useState(false);
@@ -200,8 +240,9 @@ function ProposalPage() {
 
   // Anexos de proposta (só para o rascunho corrente / caso vinculado)
   const attachmentsQ = useQuery({
-    queryKey: ["proposal-attachments", activeCaseId ?? "none"],
-    queryFn: () => listAttachmentsFn({ data: { case_id: activeCaseId } }),
+    queryKey: ["proposal-attachments", activeCaseId ?? "none", linkedProposalId ?? "none"],
+    queryFn: () =>
+      listAttachmentsFn({ data: { case_id: activeCaseId, proposal_id: linkedProposalId } }),
   });
   const attachmentIds = (attachmentsQ.data ?? []).map((a) => a.id);
 
@@ -219,9 +260,9 @@ function ProposalPage() {
     }));
   };
 
-
-  // Hidratar: buscar draft do backend para o caso atual (ou "sem caso"). Migra localStorage legado.
+  // Hidratar: buscar draft do backend para o caso atual (ou "sem caso").
   useEffect(() => {
+    if (linkedProposalId) return;
     let cancelled = false;
     setHydrated(false);
     (async () => {
@@ -229,31 +270,17 @@ function ProposalPage() {
         const d = await getDraftFn({ data: { case_id: activeCaseId } });
         if (cancelled) return;
         if (d?.form) {
-          setForm((f) => ({ ...(d.form as FormState), case_id: f.case_id }));
-          setOutput(typeof d.output === "string" ? d.output : "");
+          setForm((f) => ({ ...EMPTY, ...(d.form as FormState), case_id: f.case_id }));
+          setOutput(sanitizeProposalHtml(typeof d.output === "string" ? d.output : ""));
           const ts = new Date(d.updated_at).getTime();
           setSavedAt(ts);
           toast.success("Rascunho restaurado", { description: `Salvo ${formatSavedAt(ts)}.` });
-        } else if (!activeCaseId && typeof window !== "undefined") {
-          // Migração one-shot do localStorage
-          try {
-            const raw = window.localStorage.getItem(LEGACY_DRAFT_KEY);
-            if (raw) {
-              const legacy = JSON.parse(raw) as { form: FormState; output: string; savedAt: number };
-              if (legacy?.form) {
-                setForm(legacy.form);
-                setOutput(legacy.output ?? "");
-                setSavedAt(legacy.savedAt ?? Date.now());
-                toast.info("Rascunho local migrado para a nuvem.");
-              }
-              window.localStorage.removeItem(LEGACY_DRAFT_KEY);
-            }
-          } catch {
-            /* ignora */
-          }
         }
       } catch (err) {
-        setSyncError(err instanceof Error ? err.message : "Falha ao carregar rascunho");
+        if (!cancelled) {
+          setSyncError(err instanceof Error ? err.message : "Falha ao carregar rascunho");
+          setLoadFailed(true);
+        }
       } finally {
         if (!cancelled) {
           lastSerializedRef.current = "";
@@ -269,7 +296,7 @@ function ProposalPage() {
 
   // Autofill escritório/advogado a partir do profile do usuário — dados já cadastrados.
   useEffect(() => {
-    if (!profile) return;
+    if (!profile || !hydrated || linkedProposalId) return;
     setForm((f) => ({
       ...f,
       firm_name: f.firm_name || profile.full_name || "",
@@ -279,13 +306,21 @@ function ProposalPage() {
       lawyer_name: f.lawyer_name || profile.full_name || "",
       lawyer_title: f.lawyer_title || (profile.oab_number ? `OAB ${profile.oab_number}` : ""),
     }));
-  }, [profile, user?.email]);
+  }, [profile, user?.email, hydrated, linkedProposalId]);
 
   // Autosave com debounce -> backend.
   useEffect(() => {
-    if (!hydrated) return;
+    if (!hydrated || loadFailed || linkedProposalId) return;
     const serialized = JSON.stringify({ form, output });
-    if (serialized === lastSerializedRef.current) return;
+    if (serialized === lastSerializedRef.current) {
+      setPending(false);
+      return;
+    }
+    if (!output && !Object.entries(form).some(([k, v]) => !["case_id", "tone"].includes(k) && v)) {
+      lastSerializedRef.current = serialized;
+      setPending(false);
+      return;
+    }
     setPending(true);
     if (saveTimer.current) clearTimeout(saveTimer.current);
     saveTimer.current = setTimeout(async () => {
@@ -310,7 +345,7 @@ function ProposalPage() {
   }, [form, output, hydrated, activeCaseId, upsertDraftFn]);
 
   // ---- Vínculo com a entidade `proposals` (módulo Comercial) ----
-  const { proposal: linkedProposalId } = Route.useSearch();
+
   const getProposalFn = useServerFn(getProposal);
   const updateProposalFn = useServerFn(updateProposal);
   const linkedProposalQ = useQuery({
@@ -325,54 +360,89 @@ function ProposalPage() {
         title: string;
         status: string;
         content_html: string | null;
+        form?: Record<string, unknown> | null;
+        owner_user_id?: string | null;
+        case_id?: string | null;
       }
     | undefined;
   const linkedHydratedRef = useRef<string | null>(null);
-  const linkedSyncTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const linkedLastRef = useRef<string>("");
-
-  // Carrega o conteúdo salvo da proposta uma única vez por id.
+  const { hasOrgPermission } = useAccess();
+  const ended =
+    !!linkedProposal && ["accepted", "declined", "canceled"].includes(linkedProposal.status);
+  const otherOwner =
+    !!linkedProposal?.owner_user_id &&
+    linkedProposal.owner_user_id !== user?.id &&
+    !hasOrgPermission("crm.manage_all");
+  const closed =
+    otherOwner || ended || (!!linkedProposalId && !hasOrgPermission("crm.proposals_create"));
+  // Propostas do Comercial usam exclusivamente a entidade vinculada.
   useEffect(() => {
-    if (!linkedProposal) return;
-    if (linkedHydratedRef.current === linkedProposal.id) return;
+    if (
+      !linkedProposal ||
+      linkedProposal.id !== linkedProposalId ||
+      linkedHydratedRef.current === linkedProposalId
+    )
+      return;
     linkedHydratedRef.current = linkedProposal.id;
-    if (linkedProposal.content_html) {
-      setOutput(linkedProposal.content_html);
-      linkedLastRef.current = linkedProposal.content_html;
-    }
-    setForm((f) => ({
-      ...f,
-      client_name: f.client_name || "",
-    }));
-  }, [linkedProposal]);
-
-  // Autosave do conteúdo na proposta vinculada.
+    const saved = Object.fromEntries(
+      Object.entries(linkedProposal.form ?? {}).filter(
+        ([k, v]) => Object.hasOwn(EMPTY, k) && typeof v === "string",
+      ),
+    );
+    const restored = {
+      ...EMPTY,
+      ...saved,
+      case_id: linkedProposal.case_id ?? NO_CASE,
+    } as FormState;
+    const body = sanitizeProposalHtml(linkedProposal.content_html ?? "");
+    setForm(restored);
+    setOutput(body);
+    if (body) setStep(4);
+    lastSerializedRef.current = JSON.stringify({ form: restored, output: body });
+    setHydrated(true);
+  }, [linkedProposal, linkedProposalId]);
   useEffect(() => {
-    if (!linkedProposalId || !linkedProposal) return;
-    if (["accepted", "declined", "canceled"].includes(linkedProposal.status)) return;
-    if (output === linkedLastRef.current) return;
-    if (linkedSyncTimer.current) clearTimeout(linkedSyncTimer.current);
-    linkedSyncTimer.current = setTimeout(async () => {
+    if (!linkedProposalId || !linkedProposal || !hydrated || closed) return;
+    const serialized = JSON.stringify({ form, output });
+    if (serialized === lastSerializedRef.current) {
+      setPending(false);
+      return;
+    }
+    setPending(true);
+    let stale = false;
+    const timer = setTimeout(async () => {
+      setSaving(true);
+      setPending(false);
       try {
         await updateProposalFn({
-          data: { id: linkedProposalId, content_html: output },
+          data: {
+            id: linkedProposalId,
+            content_html: output,
+            form: { ...linkedProposal.form, ...form },
+          },
         });
-        linkedLastRef.current = output;
+        if (!stale) {
+          lastSerializedRef.current = serialized;
+          setSavedAt(Date.now());
+          setSyncError(null);
+          void qc.invalidateQueries({ queryKey: ["crm-proposal", linkedProposalId] });
+        }
       } catch (err) {
-        setSyncError(err instanceof Error ? err.message : "Falha ao salvar a proposta");
+        if (!stale) setSyncError(err instanceof Error ? err.message : "Falha ao sincronizar");
+      } finally {
+        setSaving(false);
       }
     }, DRAFT_DEBOUNCE_MS);
     return () => {
-      if (linkedSyncTimer.current) clearTimeout(linkedSyncTimer.current);
+      stale = true;
+      clearTimeout(timer);
     };
-  }, [output, linkedProposalId, linkedProposal, updateProposalFn]);
-
+  }, [output, form, linkedProposalId, linkedProposal, updateProposalFn, hydrated, closed, qc]);
 
   // Confirmação ao sair quando há alterações não salvas (autosave pendente).
   const hasUnsavedChanges =
     hydrated &&
-    (saving || pending ||
-      JSON.stringify({ form, output }) !== lastSerializedRef.current);
+    (saving || pending || JSON.stringify({ form, output }) !== lastSerializedRef.current);
   const { dialog: unsavedDialog } = useUnsavedChangesGuard({ when: hasUnsavedChanges });
 
   // Atualiza o rótulo "salvo há Xs" a cada 20s.
@@ -382,14 +452,14 @@ function ProposalPage() {
   }, []);
 
   const discardDraft = async () => {
-    setForm(EMPTY);
+    setForm({ ...EMPTY, case_id: form.case_id });
     setOutput("");
     setErrors({});
     setSavedAt(null);
     lastSerializedRef.current = "";
     try {
       await upsertDraftFn({
-        data: { case_id: activeCaseId, form: EMPTY as unknown as Record<string, unknown>, output: "" },
+        data: { case_id: activeCaseId, form: { ...EMPTY, case_id: form.case_id }, output: "" },
       });
       toast.success("Rascunho descartado");
     } catch (err) {
@@ -406,15 +476,11 @@ function ProposalPage() {
       await deleteAllVersionsFn({ data: { case_id: activeCaseId } });
       await deleteDraftFn({ data: { case_id: activeCaseId } });
       // Estado local
-      setForm(EMPTY);
+      setForm({ ...EMPTY, case_id: form.case_id });
       setOutput("");
       setErrors({});
       setSavedAt(null);
       lastSerializedRef.current = "";
-      // Rascunho legado no navegador
-      if (typeof window !== "undefined") {
-        try { window.localStorage.removeItem(LEGACY_DRAFT_KEY); } catch { /* ignora */ }
-      }
       qc.invalidateQueries({ queryKey: ["proposal-versions", activeCaseId ?? "none"] });
       toast.success("Histórico e rascunho apagados");
       setClearOpen(false);
@@ -427,20 +493,33 @@ function ProposalPage() {
 
   const cases = casesQ.data ?? [];
 
-  const onSelectCase = (id: string) => {
-    if (id === NO_CASE) {
-      setForm((f) => ({ ...f, case_id: NO_CASE }));
-      return;
+  const onSelectCase = async (id: string) => {
+    if (loading || saving || id === form.case_id || linkedProposalId) return;
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    if (hydrated && JSON.stringify({ form, output }) !== lastSerializedRef.current) {
+      try {
+        setSaving(true);
+        await upsertDraftFn({ data: { case_id: activeCaseId, form: { ...form }, output } });
+      } catch {
+        toast.error("Não foi possível salvar o rascunho antes de trocar de caso.");
+        return;
+      } finally {
+        setSaving(false);
+      }
     }
-    const c = cases.find((x) => x.id === id);
-    if (!c) return;
-    setForm((f) => ({
-      ...f,
+    const c = cases.find((row) => row.id === id);
+    setHydrated(false);
+    setOutput("");
+    setErrors({});
+    setSavedAt(null);
+    setPending(false);
+    setForm({
+      ...EMPTY,
       case_id: id,
-      client_name: c.client_name ?? f.client_name,
-      matter: f.matter || c.summary || c.description || c.title || "",
-      client_city_state: f.client_city_state || c.jurisdiction || "",
-    }));
+      client_name: c?.client_name ?? "",
+      matter: c?.summary || c?.description || c?.title || "",
+      client_city_state: c?.jurisdiction ?? "",
+    });
   };
 
   const clientSummary = useMemo(() => {
@@ -461,6 +540,7 @@ function ProposalPage() {
     await createVersionFn({
       data: {
         case_id: activeCaseId,
+        proposal_id: linkedProposalId,
         label: input.label,
         description: input.description ?? null,
         pinned: input.pinned ?? false,
@@ -472,8 +552,9 @@ function ProposalPage() {
     qc.invalidateQueries({ queryKey: ["proposal-versions", activeCaseId ?? "none"] });
   };
 
-  const submit = async (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent, manual = false) => {
     e.preventDefault();
+    if (loading || closed) return;
     const parsed = proposalSchema.safeParse(form);
     if (!parsed.success) {
       const fe: FieldErrors = {};
@@ -487,22 +568,28 @@ function ProposalPage() {
     }
     setErrors({});
     setLoading(true);
-    setOutput("");
     try {
       const { case_id: _omit, ...payload } = form;
-      const r = await gen({ data: payload });
+      const result = manual
+        ? { content: proposalFromFields(payload) }
+        : await gen({ data: payload });
+      const r = { content: sanitizeProposalHtml(result.content) };
+      if (!r.content.trim()) throw new Error("A proposta ficou vazia. Confira os dados.");
       setOutput(r.content);
       setStep(4);
 
       try {
         await persistVersion({
-          label: `Gerada — ${form.client_name || "Cliente"}`,
-          origin: "auto-generate",
+          label: ((manual ? "Modelo — " : "Gerada — ") + (form.client_name || "Cliente")).slice(
+            0,
+            200,
+          ),
+          origin: manual ? "manual" : "auto-generate",
           form,
           output: r.content,
         });
       } catch (err) {
-        console.warn("Falha ao criar snapshot", err);
+        toast.warning("A proposta foi criada, mas a versão não foi salva no histórico.");
       }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Falha ao gerar");
@@ -705,10 +792,15 @@ function ProposalPage() {
   ] as const;
 
   const canAdvance =
-    step === 1 ? true
-    : step === 2 ? form.client_name.trim().length >= 2
-    : step === 3 ? form.matter.trim().length >= 10 && form.scope.trim().length >= 10 && form.fees.trim().length >= 1
-    : false;
+    step === 1
+      ? true
+      : step === 2
+        ? form.client_name.trim().length >= 2
+        : step === 3
+          ? form.matter.trim().length >= 10 &&
+            form.scope.trim().length >= 10 &&
+            form.fees.trim().length >= 1
+          : false;
 
   const goNext = () => setStep((s) => (s < 4 ? ((s + 1) as 1 | 2 | 3 | 4) : s));
   const goPrev = () => setStep((s) => (s > 1 ? ((s - 1) as 1 | 2 | 3 | 4) : s));
@@ -716,13 +808,21 @@ function ProposalPage() {
   const StatusPill = () => {
     if (saving)
       return (
-        <span role="status" aria-live="polite" className="inline-flex items-center gap-1.5 text-2xs text-muted-foreground">
+        <span
+          role="status"
+          aria-live="polite"
+          className="inline-flex items-center gap-1.5 text-2xs text-muted-foreground"
+        >
           <Loader2 className="h-3 w-3 animate-spin" /> Salvando…
         </span>
       );
     if (pending)
       return (
-        <span role="status" aria-live="polite" className="inline-flex items-center gap-1.5 text-2xs text-muted-foreground">
+        <span
+          role="status"
+          aria-live="polite"
+          className="inline-flex items-center gap-1.5 text-2xs text-muted-foreground"
+        >
           <span className="h-1.5 w-1.5 rounded-full bg-amber-500" /> Alterações pendentes
         </span>
       );
@@ -741,27 +841,49 @@ function ProposalPage() {
     return <span className="text-2xs text-muted-foreground">Autosave ativo</span>;
   };
 
+  if (
+    loadFailed ||
+    (linkedProposalId &&
+      (linkedProposalQ.isError || (!linkedProposalQ.isLoading && !linkedProposal)))
+  )
+    return <p role="alert">Não foi possível abrir esta proposta. Recarregue antes de editar.</p>;
+  if (!hydrated) return <p role="status">Abrindo proposta…</p>;
+  if (closed)
+    return (
+      <section className="mx-auto max-w-3xl space-y-5">
+        <h1 className="text-page-title">{linkedProposal?.title}</h1>
+        <p>{ended ? "Proposta encerrada · " : ""}Somente leitura</p>
+        <article
+          className="prose dark:prose-invert"
+          dangerouslySetInnerHTML={{ __html: sanitizeProposalHtml(output) }}
+        />
+        {output && (
+          <div className="flex gap-2">
+            <Button onClick={downloadPdf}>PDF</Button>
+            <Button onClick={download}>Word</Button>
+          </div>
+        )}
+      </section>
+    );
   return (
     <div className="mx-auto w-full max-w-3xl px-4 py-8 sm:py-12 space-y-8">
       {linkedProposal && (
-        <div
-          role="status"
-          className="rounded border bg-muted/40 px-3 py-2 text-[13px]"
-        >
+        <div role="status" className="rounded border bg-muted/40 px-3 py-2 text-[13px]">
           Editando a proposta{" "}
           <strong>
             {linkedProposal.number ? `${linkedProposal.number} — ` : ""}
             {linkedProposal.title}
           </strong>{" "}
-          do módulo Comercial. As alterações do conteúdo são salvas automaticamente na
-          proposta.
+          do módulo Comercial. As alterações do conteúdo são salvas automaticamente na proposta.
         </div>
       )}
       {/* Header */}
 
       <header className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
         <div className="min-w-0">
-          <h1 className="text-page-title text-[var(--ink)] [overflow-wrap:anywhere]">Proposta Comercial</h1>
+          <h1 className="text-page-title text-[var(--ink)] [overflow-wrap:anywhere]">
+            Proposta Comercial
+          </h1>
           <p className="mt-1 text-[13px] text-muted-foreground">
             Um fluxo em quatro etapas para gerar sua proposta.
           </p>
@@ -770,7 +892,12 @@ function ProposalPage() {
           <StatusPill />
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" aria-label="Opções da proposta" className="size-11">
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label="Opções da proposta"
+                className="size-11"
+              >
                 <MoreHorizontal className="h-4 w-4" />
               </Button>
             </DropdownMenuTrigger>
@@ -784,7 +911,7 @@ function ProposalPage() {
               <DropdownMenuItem onClick={() => setVersionsOpen(true)}>
                 <History className="h-3.5 w-3.5" /> Histórico
               </DropdownMenuItem>
-              {savedAt && (
+              {savedAt && !linkedProposalId && (
                 <DropdownMenuItem onClick={discardDraft}>
                   <Trash2 className="h-3.5 w-3.5" /> Descartar rascunho
                 </DropdownMenuItem>
@@ -792,11 +919,12 @@ function ProposalPage() {
               <DropdownMenuSeparator />
               <DropdownMenuItem
                 className="text-destructive focus:text-destructive"
+                disabled={!!linkedProposalId}
                 onClick={() => setClearOpen(true)}
               >
                 <Eraser className="h-3.5 w-3.5" /> Limpar tudo
               </DropdownMenuItem>
-              {!activeCaseId && (
+              {!activeCaseId && !linkedProposalId && (
                 <>
                   <DropdownMenuSeparator />
                   <div className="px-1 py-1">
@@ -862,12 +990,13 @@ function ProposalPage() {
             <div>
               <h2 className="text-[15px] font-medium">Documentos do cliente</h2>
               <p className="mt-1 text-[13px] text-muted-foreground">
-                Suba petições, contratos ou documentos — a IA sugere cliente, matéria e
-                contraparte automaticamente. Opcional.
+                Suba petições, contratos ou documentos — a IA sugere cliente, matéria e contraparte
+                automaticamente. Opcional.
               </p>
             </div>
             <ProposalAttachmentsPanel
               caseId={activeCaseId}
+              proposalId={linkedProposalId}
               userId={user?.id}
               onSuggestFields={applyExtractedFields}
             />
@@ -875,17 +1004,30 @@ function ProposalPage() {
         )}
 
         {step === 2 && (
-          <form className="space-y-8" onSubmit={(e) => { e.preventDefault(); if (canAdvance) goNext(); }}>
+          <form
+            className="space-y-8"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (canAdvance) goNext();
+            }}
+          >
             <div className="space-y-4">
               <h2 className="text-[15px] font-medium">Caso e cliente</h2>
               <FieldRow label="Caso vinculado">
-                <Select value={form.case_id} onValueChange={onSelectCase}>
-                  <SelectTrigger><SelectValue placeholder="Sem caso vinculado" /></SelectTrigger>
+                <Select
+                  disabled={!!linkedProposalId || saving || loading}
+                  value={form.case_id}
+                  onValueChange={onSelectCase}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Sem caso vinculado" />
+                  </SelectTrigger>
                   <SelectContent>
                     <SelectItem value={NO_CASE}>Sem caso vinculado</SelectItem>
                     {cases.map((c) => (
                       <SelectItem key={c.id} value={c.id}>
-                        {c.title}{c.client_name ? ` — ${c.client_name}` : ""}
+                        {c.title}
+                        {c.client_name ? ` — ${c.client_name}` : ""}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -899,28 +1041,42 @@ function ProposalPage() {
                 />
               </FieldRow>
               {clientSummary && (
-                <p className="pl-[188px] text-2xs text-muted-foreground">
-                  {clientSummary}
-                </p>
+                <p className="pl-[188px] text-2xs text-muted-foreground">{clientSummary}</p>
               )}
             </div>
 
             <div className="space-y-4 pt-2">
               <h2 className="text-[15px] font-medium">Contraparte</h2>
               <FieldRow label="Nome / Razão social">
-                <Input value={form.counterparty_name} onChange={(e) => setForm({ ...form, counterparty_name: e.target.value })} />
+                <Input
+                  value={form.counterparty_name}
+                  onChange={(e) => setForm({ ...form, counterparty_name: e.target.value })}
+                />
               </FieldRow>
               <FieldRow label="CPF / CNPJ">
-                <Input value={form.counterparty_document} onChange={(e) => setForm({ ...form, counterparty_document: e.target.value })} />
+                <Input
+                  value={form.counterparty_document}
+                  onChange={(e) => setForm({ ...form, counterparty_document: e.target.value })}
+                />
               </FieldRow>
               <FieldRow label="Endereço">
-                <Input value={form.counterparty_address} onChange={(e) => setForm({ ...form, counterparty_address: e.target.value })} />
+                <Input
+                  value={form.counterparty_address}
+                  onChange={(e) => setForm({ ...form, counterparty_address: e.target.value })}
+                />
               </FieldRow>
               <FieldRow label="Cidade / Estado">
-                <Input value={form.counterparty_city_state} onChange={(e) => setForm({ ...form, counterparty_city_state: e.target.value })} />
+                <Input
+                  value={form.counterparty_city_state}
+                  onChange={(e) => setForm({ ...form, counterparty_city_state: e.target.value })}
+                />
               </FieldRow>
               <FieldRow label="Advogado da contraparte">
-                <Input placeholder="Nome + OAB" value={form.counterparty_lawyer} onChange={(e) => setForm({ ...form, counterparty_lawyer: e.target.value })} />
+                <Input
+                  placeholder="Nome + OAB"
+                  value={form.counterparty_lawyer}
+                  onChange={(e) => setForm({ ...form, counterparty_lawyer: e.target.value })}
+                />
               </FieldRow>
             </div>
           </form>
@@ -958,14 +1114,27 @@ function ProposalPage() {
                 />
               </FieldRow>
               <FieldRow label="Honorários de êxito">
-                <Input placeholder="Ex.: 20%" value={form.success_fee} onChange={(e) => setForm({ ...form, success_fee: e.target.value })} />
+                <Input
+                  placeholder="Ex.: 20%"
+                  value={form.success_fee}
+                  onChange={(e) => setForm({ ...form, success_fee: e.target.value })}
+                />
               </FieldRow>
               <FieldRow label="Prazo estimado">
-                <Input placeholder="Ex.: 600 dias" value={form.deadline} onChange={(e) => setForm({ ...form, deadline: e.target.value })} />
+                <Input
+                  placeholder="Ex.: 600 dias"
+                  value={form.deadline}
+                  onChange={(e) => setForm({ ...form, deadline: e.target.value })}
+                />
               </FieldRow>
               <FieldRow label="Tom">
-                <Select value={form.tone} onValueChange={(v) => setForm({ ...form, tone: v as FormState["tone"] })}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
+                <Select
+                  value={form.tone}
+                  onValueChange={(v) => setForm({ ...form, tone: v as FormState["tone"] })}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="formal">Formal</SelectItem>
                     <SelectItem value="consultivo">Consultivo</SelectItem>
@@ -985,7 +1154,9 @@ function ProposalPage() {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="text-[15px] font-medium">Prévia da proposta</h2>
-                <p className="mt-0.5 text-[12px] text-muted-foreground">Edite livremente antes de exportar.</p>
+                <p className="mt-0.5 text-[12px] text-muted-foreground">
+                  Edite livremente antes de exportar.
+                </p>
               </div>
               {output && (
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -1002,13 +1173,20 @@ function ProposalPage() {
                     <PopoverContent align="end" className="w-80 space-y-4">
                       <div>
                         <p className="text-sm font-medium">Configurações do PDF</p>
-                        <p className="text-xs text-muted-foreground">Ajuste tamanho, orientação e margens.</p>
+                        <p className="text-xs text-muted-foreground">
+                          Ajuste tamanho, orientação e margens.
+                        </p>
                       </div>
                       <div className="grid gap-3 sm:grid-cols-2">
                         <div className="space-y-1">
                           <Label className="text-xs">Tamanho</Label>
-                          <Select value={pdfFormat} onValueChange={(v) => setPdfFormat(v as "A4" | "Letter")}>
-                            <SelectTrigger className="h-8"><SelectValue /></SelectTrigger>
+                          <Select
+                            value={pdfFormat}
+                            onValueChange={(v) => setPdfFormat(v as "A4" | "Letter")}
+                          >
+                            <SelectTrigger className="h-8">
+                              <SelectValue />
+                            </SelectTrigger>
                             <SelectContent>
                               <SelectItem value="A4">A4</SelectItem>
                               <SelectItem value="Letter">Carta</SelectItem>
@@ -1017,8 +1195,13 @@ function ProposalPage() {
                         </div>
                         <div className="space-y-1">
                           <Label className="text-xs">Orientação</Label>
-                          <Select value={pdfOrientation} onValueChange={(v) => setPdfOrientation(v as "portrait" | "landscape")}>
-                            <SelectTrigger className="h-8"><SelectValue /></SelectTrigger>
+                          <Select
+                            value={pdfOrientation}
+                            onValueChange={(v) => setPdfOrientation(v as "portrait" | "landscape")}
+                          >
+                            <SelectTrigger className="h-8">
+                              <SelectValue />
+                            </SelectTrigger>
                             <SelectContent>
                               <SelectItem value="portrait">Retrato</SelectItem>
                               <SelectItem value="landscape">Paisagem</SelectItem>
@@ -1032,7 +1215,9 @@ function ProposalPage() {
                           <button
                             type="button"
                             className="text-2xs text-muted-foreground hover:text-foreground underline"
-                            onClick={() => setPdfMargins({ top: 25, right: 25, bottom: 25, left: 25 })}
+                            onClick={() =>
+                              setPdfMargins({ top: 25, right: 25, bottom: 25, left: 25 })
+                            }
                           >
                             Redefinir
                           </button>
@@ -1041,16 +1226,27 @@ function ProposalPage() {
                           {(["top", "right", "bottom", "left"] as const).map((side) => (
                             <div key={side} className="space-y-1">
                               <Label className="text-2xs capitalize text-muted-foreground">
-                                {side === "top" ? "Superior" : side === "right" ? "Direita" : side === "bottom" ? "Inferior" : "Esquerda"}
+                                {side === "top"
+                                  ? "Superior"
+                                  : side === "right"
+                                    ? "Direita"
+                                    : side === "bottom"
+                                      ? "Inferior"
+                                      : "Esquerda"}
                               </Label>
                               <Input
-                                type="number" min={5} max={60} step={1}
+                                type="number"
+                                min={5}
+                                max={60}
+                                step={1}
                                 value={pdfMargins[side]}
                                 onChange={(e) => {
                                   const n = Number(e.target.value);
                                   setPdfMargins((prev) => ({
                                     ...prev,
-                                    [side]: Number.isFinite(n) ? Math.max(5, Math.min(60, n)) : prev[side],
+                                    [side]: Number.isFinite(n)
+                                      ? Math.max(5, Math.min(60, n))
+                                      : prev[side],
                                   }));
                                 }}
                                 className="h-8"
@@ -1061,9 +1257,12 @@ function ProposalPage() {
                       </div>
                       <div className="space-y-2 border-t pt-3">
                         <div className="flex items-center justify-between gap-2">
-                          <Label htmlFor="pdf-cover-toggle" className="text-xs">Incluir capa</Label>
+                          <Label htmlFor="pdf-cover-toggle" className="text-xs">
+                            Incluir capa
+                          </Label>
                           <input
-                            id="pdf-cover-toggle" type="checkbox"
+                            id="pdf-cover-toggle"
+                            type="checkbox"
                             checked={pdfCoverEnabled}
                             onChange={(e) => setPdfCoverEnabled(e.target.checked)}
                             className="h-4 w-4 accent-primary"
@@ -1072,8 +1271,15 @@ function ProposalPage() {
                       </div>
                       <div className="space-y-2 border-t pt-3">
                         <Label className="text-xs">Marca d’água</Label>
-                        <Select value={pdfWatermarkMode} onValueChange={(v) => setPdfWatermarkMode(v as "none" | "draft" | "version")}>
-                          <SelectTrigger className="h-8"><SelectValue /></SelectTrigger>
+                        <Select
+                          value={pdfWatermarkMode}
+                          onValueChange={(v) =>
+                            setPdfWatermarkMode(v as "none" | "draft" | "version")
+                          }
+                        >
+                          <SelectTrigger className="h-8">
+                            <SelectValue />
+                          </SelectTrigger>
                           <SelectContent>
                             <SelectItem value="none">Nenhuma</SelectItem>
                             <SelectItem value="draft">Rascunho</SelectItem>
@@ -1084,11 +1290,19 @@ function ProposalPage() {
                           <Input
                             value={pdfWatermarkVersion}
                             onChange={(e) => setPdfWatermarkVersion(e.target.value)}
-                            className="h-8" placeholder="1"
+                            className="h-8"
+                            placeholder="1"
                           />
                         )}
                       </div>
-                      <Button size="sm" className="w-full" onClick={() => { setPdfSettingsOpen(false); void downloadPdf(); }}>
+                      <Button
+                        size="sm"
+                        className="w-full"
+                        onClick={() => {
+                          setPdfSettingsOpen(false);
+                          void downloadPdf();
+                        }}
+                      >
                         <FileText className="h-3.5 w-3.5" /> Baixar PDF
                       </Button>
                     </PopoverContent>
@@ -1096,7 +1310,13 @@ function ProposalPage() {
                   <Button size="sm" variant="ghost" onClick={downloadPdf} className="h-8">
                     <FileText className="h-3.5 w-3.5" /> PDF
                   </Button>
-                  <Button size="sm" variant="ghost" onClick={() => setShareOpen(true)} className="h-8">
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={!!linkedProposalId && !hasOrgPermission("crm.proposals_share")}
+                    onClick={() => setShareOpen(true)}
+                    className="h-8"
+                  >
                     <Link2 className="h-3.5 w-3.5" /> Link
                   </Button>
                   <Button size="sm" onClick={download} className="h-8">
@@ -1110,14 +1330,12 @@ function ProposalPage() {
                 html={output}
                 onChange={setOutput}
                 minHeight={640}
-                changeDelayMs={1200}
-                contentClassName="word-doc max-w-none px-10 py-12 bg-white text-slate-900 focus:outline-none"
+                changeDelayMs={0}
+                contentClassName="word-doc max-w-none px-4 py-6 sm:px-10 sm:py-12 bg-white text-slate-900 focus:outline-none"
               />
             ) : (
               <div className="rounded-lg border border-dashed border-border px-6 py-16 text-center">
-                <p className="text-[13px] text-muted-foreground">
-                  Nenhuma proposta gerada ainda.
-                </p>
+                <p className="text-[13px] text-muted-foreground">Nenhuma proposta gerada ainda.</p>
                 <Button className="mt-4" onClick={() => setStep(3)}>
                   Voltar e gerar
                 </Button>
@@ -1139,16 +1357,36 @@ function ProposalPage() {
       </section>
 
       {/* Nav */}
-      <footer className="flex items-center justify-between border-t border-border pt-6">
+      <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-6">
         <Button variant="ghost" onClick={goPrev} disabled={step === 1} className="gap-1">
           <ChevronLeft className="h-4 w-4" /> Voltar
         </Button>
         {step === 3 ? (
-          <Button onClick={submit as unknown as () => void} disabled={loading} className="gap-1">
-            {loading ? <><Loader2 className="h-4 w-4 animate-spin" /> Gerando…</> : <><Sparkles className="h-4 w-4" /> Gerar proposta</>}
-          </Button>
+          <div className="flex w-full flex-wrap gap-2 sm:w-auto">
+            <Button
+              className="grow"
+              variant="outline"
+              onClick={(e) => void submit(e, true)}
+              disabled={loading}
+            >
+              Montar sem IA
+            </Button>
+            <Button className="grow" onClick={(e) => void submit(e)} disabled={loading}>
+              {loading ? (
+                <>
+                  <Loader2 className="size-4 animate-spin" /> Preparando…
+                </>
+              ) : (
+                <>
+                  <Sparkles className="size-4" /> Gerar com IA
+                </>
+              )}
+            </Button>
+          </div>
         ) : step === 4 ? (
-          <Button variant="outline" onClick={() => setStep(3)}>Gerar novamente</Button>
+          <Button variant="outline" onClick={() => setStep(3)}>
+            Gerar novamente
+          </Button>
         ) : (
           <Button onClick={goNext} disabled={!canAdvance} className="gap-1">
             Continuar <ChevronRight className="h-4 w-4" />
@@ -1158,22 +1396,44 @@ function ProposalPage() {
 
       {/* Popover para salvar versão (invocado via menu) */}
       <Popover open={savePopoverOpen} onOpenChange={setSavePopoverOpen}>
-        <PopoverTrigger asChild><span className="sr-only" /></PopoverTrigger>
+        <PopoverTrigger asChild>
+          <span className="sr-only" />
+        </PopoverTrigger>
         <PopoverContent align="end" className="w-80 space-y-3">
           <div className="space-y-1">
-            <Label htmlFor="v-label" className="text-xs">Rótulo</Label>
-            <Input id="v-label" value={versionLabel} onChange={(e) => setVersionLabel(e.target.value)} placeholder="Ex.: Envio ao cliente v1" />
+            <Label htmlFor="v-label" className="text-xs">
+              Rótulo
+            </Label>
+            <Input
+              id="v-label"
+              value={versionLabel}
+              onChange={(e) => setVersionLabel(e.target.value)}
+              placeholder="Ex.: Envio ao cliente v1"
+            />
           </div>
           <div className="space-y-1">
-            <Label htmlFor="v-desc" className="text-xs">Descrição (opcional)</Label>
-            <Textarea id="v-desc" rows={2} value={versionDescription} onChange={(e) => setVersionDescription(e.target.value)} />
+            <Label htmlFor="v-desc" className="text-xs">
+              Descrição (opcional)
+            </Label>
+            <Textarea
+              id="v-desc"
+              rows={2}
+              value={versionDescription}
+              onChange={(e) => setVersionDescription(e.target.value)}
+            />
           </div>
           <label className="flex items-center gap-2 text-xs">
-            <input type="checkbox" checked={versionPinned} onChange={(e) => setVersionPinned(e.target.checked)} />
+            <input
+              type="checkbox"
+              checked={versionPinned}
+              onChange={(e) => setVersionPinned(e.target.checked)}
+            />
             Fixar versão
           </label>
           <div className="flex justify-end gap-2">
-            <Button size="sm" variant="ghost" onClick={() => setSavePopoverOpen(false)}>Cancelar</Button>
+            <Button size="sm" variant="ghost" onClick={() => setSavePopoverOpen(false)}>
+              Cancelar
+            </Button>
             <Button size="sm" onClick={confirmSaveVersion} disabled={savingVersion}>
               {savingVersion && <Loader2 className="mr-1 h-3 w-3 animate-spin" />}
               Salvar
@@ -1194,7 +1454,10 @@ function ProposalPage() {
           <AlertDialogFooter>
             <AlertDialogCancel disabled={clearing}>Cancelar</AlertDialogCancel>
             <AlertDialogAction
-              onClick={(e) => { e.preventDefault(); clearAll(); }}
+              onClick={(e) => {
+                e.preventDefault();
+                clearAll();
+              }}
               disabled={clearing}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
@@ -1209,12 +1472,18 @@ function ProposalPage() {
         open={versionsOpen}
         onOpenChange={setVersionsOpen}
         caseId={activeCaseId}
+        proposalId={linkedProposalId}
         currentForm={form as unknown as Record<string, string>}
         currentOutput={output}
         onRestore={restoreVersion}
       />
       {unsavedDialog}
-      <ShareProposalDialog open={shareOpen} onOpenChange={setShareOpen} snapshot={shareSnapshot} />
+      <ShareProposalDialog
+        proposalId={linkedProposalId}
+        open={shareOpen}
+        onOpenChange={setShareOpen}
+        snapshot={shareSnapshot}
+      />
     </div>
   );
 }
@@ -1233,7 +1502,8 @@ function FieldRow({
   return (
     <div className="grid grid-cols-1 gap-1 sm:grid-cols-[180px_1fr] sm:items-start sm:gap-4">
       <Label className="pt-2 text-[12px] font-normal text-muted-foreground">
-        {label}{required && <span className="text-destructive">*</span>}
+        {label}
+        {required && <span className="text-destructive">*</span>}
       </Label>
       <div className="min-w-0">
         {children}
@@ -1243,12 +1513,8 @@ function FieldRow({
   );
 }
 
-
 function esc(s: string) {
-  return s
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
 function buildPreviewHtml(f: FormState): string {
@@ -1289,7 +1555,9 @@ function buildPreviewHtml(f: FormState): string {
     p("Endereço", f.firm_address),
     p("Telefone", f.firm_phone),
     p("E-mail", f.firm_email),
-    f.lawyer_name ? `<p>${esc(f.lawyer_name)}${f.lawyer_title ? " — " + esc(f.lawyer_title) : ""}</p>` : "",
+    f.lawyer_name
+      ? `<p>${esc(f.lawyer_name)}${f.lawyer_title ? " — " + esc(f.lawyer_title) : ""}</p>`
+      : "",
   ].join("");
 
   const body =
@@ -1305,4 +1573,3 @@ function buildPreviewHtml(f: FormState): string {
     ${empty ? '<p style="color:var(--muted-foreground);text-align:center"><em>Preencha os campos ao lado para ver a prévia.</em></p>' : body}
   `;
 }
-

@@ -44,6 +44,7 @@ type Props = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   caseId: string | null;
+  proposalId?:string;
   currentForm: Record<string, string>;
   currentOutput: string;
   onRestore: (v: ProposalVersion) => void;
@@ -97,7 +98,7 @@ function clientOf(v: ProposalVersion): string {
 export function ProposalVersionsDialog({
   open,
   onOpenChange,
-  caseId,
+  caseId, proposalId,
   currentForm,
   currentOutput,
   onRestore,
@@ -107,11 +108,11 @@ export function ProposalVersionsDialog({
   const updateFn = useServerFn(updateProposalVersion);
   const deleteFn = useServerFn(deleteProposalVersion);
 
-  const versionsKey = ["proposal-versions", caseId ?? "none"];
+  const versionsKey = ["proposal-versions", caseId ?? "none",proposalId??"none"];
 
   const versionsQ = useQuery({
     queryKey: versionsKey,
-    queryFn: () => listFn({ data: { case_id: caseId } }),
+    queryFn: () => listFn({ data: { case_id: caseId,proposal_id:proposalId } }),
     enabled: open,
   });
 

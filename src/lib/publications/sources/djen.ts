@@ -1,5 +1,5 @@
 import type { NormalizedPublication } from "../normalize";
-import { normalizeCnj } from "../normalize";
+import { exactCnj, parseOab } from "../radar";
 
 const DJEN_BASE = "https://comunicaapi.pje.jus.br/api/v1/comunicacao";
 
@@ -48,10 +48,10 @@ function buildQuery(p: DjenParams): string {
   q.set("itensPorPagina", String(p.itensPorPagina ?? 50));
 
   if (p.numeroOab) {
-    // DJEN aceita "numeroOab=123456&ufOab=SP" separados
-    const [num, uf] = p.numeroOab.split("/");
-    if (num) q.set("numeroOab", num.replace(/\D/g, ""));
-    if (uf) q.set("ufOab", uf.toUpperCase());
+    const oab = parseOab(p.numeroOab);
+    if (!oab) throw new Error("Informe número e UF da OAB.");
+    q.set("numeroOab", oab.number);
+    q.set("ufOab", oab.uf);
   }
   if (p.nomeAdvogado) q.set("nomeAdvogado", p.nomeAdvogado);
   if (p.nomeParte) q.set("nomeParte", p.nomeParte);
@@ -73,8 +73,8 @@ export type DjenFetchResult = {
  */
 export async function fetchFromDJEN(params: DjenParams): Promise<DjenFetchResult> {
   const started = Date.now();
-  const url = `${DJEN_BASE}?${buildQuery(params)}`;
   try {
+    const url = `${DJEN_BASE}?${buildQuery(params)}`;
     const res = await fetch(url, {
       method: "GET",
       headers: { Accept: "application/json" },
@@ -83,27 +83,32 @@ export async function fetchFromDJEN(params: DjenParams): Promise<DjenFetchResult
     const latency = Date.now() - started;
 
     if (!res.ok) {
-      const body = await res.text().catch(() => "");
       return {
         ok: false,
         httpStatus: res.status,
         latencyMs: latency,
-        error: `DJEN ${res.status}: ${body.slice(0, 200)}`,
+        error: `DJEN ${res.status}`,
         publications: [],
       };
     }
 
     const json = (await res.json()) as DjenResponse;
-    const items = json.items ?? [];
+    if (!Array.isArray(json?.items) || /erro|fail/i.test(json.status ?? ""))
+      throw new Error("Resposta inválida do DJEN.");
+    const items = json.items;
     const publications: NormalizedPublication[] = items.map((row) => ({
       source: "djen",
       external_id: row.id != null ? String(row.id) : null,
       tribunal: row.siglaTribunal ?? null,
       orgao: row.nomeOrgao ?? null,
       publication_date: row.data_disponibilizacao ?? null,
-      cnj: normalizeCnj(row.numero_processo ?? null),
-      content: (row.texto ?? "").trim(),
-      url_original: row.link ?? null,
+      cnj: exactCnj(row.numero_processo ?? null),
+      content: (row.texto ?? "")
+        .replace(/<[^>]*>/g, " ")
+        .replace(/\s+/g, " ")
+        .trim(),
+      url_original:
+        row.link && /^https:\/\/[a-z0-9.-]+\.jus\.br\//i.test(row.link) ? row.link : null,
     }));
 
     return {

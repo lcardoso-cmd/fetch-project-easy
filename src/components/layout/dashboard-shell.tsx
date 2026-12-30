@@ -249,7 +249,7 @@ function buildNavSections(scope: ShellScope): NavSection[] {
         link("assistant", "/assistente", "JurisMind AI", MessageSquare, "startsWith"),
         link("my-work", "/tarefas", "Meu trabalho", ClipboardCheck),
         link("library", "/documentos", "Biblioteca", FileArchive),
-        link("monitoring", "/publicacoes", "Monitoramento", FileSearch),
+        link("monitoring", "/publicacoes", "Radar de processos", FileSearch),
       ],
     },
     {

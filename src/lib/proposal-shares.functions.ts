@@ -57,7 +57,6 @@ function randomToken(bytes = 32): string {
   return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-
 function mapRow(row: {
   id: string;
   token: string;
@@ -105,6 +104,10 @@ export const createProposalShare = createServerFn({ method: "POST" })
       .parse(i),
   )
   .handler(async ({ data, context }) => {
+    if (data.proposal_id)
+      await (
+        await import("./proposal-scope.server")
+      ).checkProposalScope(context, data.proposal_id, "crm.proposals_share");
     let passwordSalt: string | null = null;
     let passwordHash: string | null = null;
     if (data.password && data.password.trim()) {
@@ -122,7 +125,7 @@ export const createProposalShare = createServerFn({ method: "POST" })
         .from("proposal_shares")
         .insert({
           organization_id: context.organizationId,
-        created_by_user_id: context.userId,
+          created_by_user_id: context.userId,
           token,
           proposal_id: data.proposal_id ?? null,
           title: data.title,
@@ -167,8 +170,16 @@ export const createProposalShare = createServerFn({ method: "POST" })
 
 export const listProposalShares = createServerFn({ method: "GET" })
   .middleware([requireOrgPermission("proposals.use")])
-  .handler(async ({ context }) => {
-    const { data, error } = await context.supabase
+  .inputValidator((i: unknown) =>
+    z.object({ proposal_id: z.string().uuid().nullish() }).parse(i ?? {}),
+  )
+  .handler(async ({ context, data: filter }) => {
+    if (filter.proposal_id)
+      await (
+        await import("./proposal-scope.server")
+      ).checkProposalScope(context, filter.proposal_id, "crm.view");
+
+    const q = context.supabase
       .from("proposal_shares")
       .select(
         "id, token, title, client_name, max_downloads, download_count, expires_at, revoked_at, last_accessed_at, password_hash, created_at",
@@ -176,6 +187,9 @@ export const listProposalShares = createServerFn({ method: "GET" })
       .eq("organization_id", context.organizationId)
       .order("created_at", { ascending: false })
       .limit(100);
+    const { data, error } = await (filter.proposal_id
+      ? q.eq("proposal_id", filter.proposal_id)
+      : q.is("proposal_id", null).eq("created_by_user_id", context.userId));
     if (error) throw error;
     return (data ?? []).map(mapRow);
   });
@@ -184,6 +198,9 @@ export const revokeProposalShare = createServerFn({ method: "POST" })
   .middleware([requireOrgPermission("proposals.use")])
   .inputValidator((i: unknown) => z.object({ id: z.string().uuid() }).parse(i))
   .handler(async ({ data, context }) => {
+    await (
+      await import("./proposal-scope.server")
+    ).checkProposalChild(context, "proposal_shares", data.id);
     const { error } = await context.supabase
       .from("proposal_shares")
       .update({ revoked_at: new Date().toISOString() })
@@ -197,6 +214,9 @@ export const deleteProposalShare = createServerFn({ method: "POST" })
   .middleware([requireOrgPermission("proposals.use")])
   .inputValidator((i: unknown) => z.object({ id: z.string().uuid() }).parse(i))
   .handler(async ({ data, context }) => {
+    await (
+      await import("./proposal-scope.server")
+    ).checkProposalChild(context, "proposal_shares", data.id);
     const { error } = await context.supabase
       .from("proposal_shares")
       .delete()

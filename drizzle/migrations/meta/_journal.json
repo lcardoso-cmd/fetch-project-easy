@@ -50,6 +50,13 @@
       "when": 1798600580195,
       "tag": "0006_allow_organization_cascade_cleanup",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798659300000,
+      "tag": "0007_scope_proposal_drafts",
+      "breakpoints": true
     }
   ]
 }

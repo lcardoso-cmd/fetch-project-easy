@@ -28,15 +28,15 @@ export interface ProposalVersion {
 
 export const getProposalDraft = createServerFn({ method: "GET" })
   .middleware([requireOrgPermission("proposals.use")])
-  .inputValidator((i: unknown) =>
-    z.object({ case_id: optionalUuid }).parse(i ?? {}),
-  )
+  .inputValidator((i: unknown) => z.object({ case_id: optionalUuid }).parse(i ?? {}))
   .handler(async ({ data, context }) => {
     const caseId = data.case_id ?? null;
     let query = context.supabase
       .from("proposal_drafts")
       .select("id, case_id, form, output, updated_at")
-      .eq("organization_id", context.organizationId);
+      .eq("organization_id", context.organizationId)
+      .eq("created_by_user_id", context.userId)
+      .is("proposal_id", null);
     query = caseId === null ? query.is("case_id", null) : query.eq("case_id", caseId);
     const { data: row, error } = await query.maybeSingle();
     if (error) throw error;
@@ -62,7 +62,9 @@ export const upsertProposalDraft = createServerFn({ method: "POST" })
     let existingQuery = context.supabase
       .from("proposal_drafts")
       .select("id")
-      .eq("organization_id", context.organizationId);
+      .eq("organization_id", context.organizationId)
+      .eq("created_by_user_id", context.userId)
+      .is("proposal_id", null);
     existingQuery =
       caseId === null ? existingQuery.is("case_id", null) : existingQuery.eq("case_id", caseId);
     const { data: existing, error: selErr } = await existingQuery.maybeSingle();
@@ -73,7 +75,9 @@ export const upsertProposalDraft = createServerFn({ method: "POST" })
         .from("proposal_drafts")
         .update({ form: data.form, output: data.output })
         .eq("id", existing.id)
-        .eq("organization_id", context.organizationId);
+        .eq("organization_id", context.organizationId)
+        .eq("created_by_user_id", context.userId)
+        .is("proposal_id", null);
       if (error) throw error;
       return { ok: true, id: existing.id };
     }
@@ -95,15 +99,15 @@ export const upsertProposalDraft = createServerFn({ method: "POST" })
 
 export const deleteProposalDraft = createServerFn({ method: "POST" })
   .middleware([requireOrgPermission("proposals.use")])
-  .inputValidator((i: unknown) =>
-    z.object({ case_id: optionalUuid }).parse(i ?? {}),
-  )
+  .inputValidator((i: unknown) => z.object({ case_id: optionalUuid }).parse(i ?? {}))
   .handler(async ({ data, context }) => {
     const caseId = data.case_id ?? null;
     let q = context.supabase
       .from("proposal_drafts")
       .delete()
-      .eq("organization_id", context.organizationId);
+      .eq("organization_id", context.organizationId)
+      .eq("created_by_user_id", context.userId)
+      .is("proposal_id", null);
     q = caseId === null ? q.is("case_id", null) : q.eq("case_id", caseId);
     const { error } = await q;
     if (error) throw error;
@@ -115,15 +119,23 @@ export const deleteProposalDraft = createServerFn({ method: "POST" })
 export const listProposalVersions = createServerFn({ method: "GET" })
   .middleware([requireOrgPermission("proposals.use")])
   .inputValidator((i: unknown) =>
-    z.object({ case_id: optionalUuid }).parse(i ?? {}),
+    z.object({ proposal_id: optionalUuid, case_id: optionalUuid }).parse(i ?? {}),
   )
   .handler(async ({ data, context }) => {
+    if (data.proposal_id)
+      await (
+        await import("./proposal-scope.server")
+      ).checkProposalScope(context, data.proposal_id, "crm.view");
     const caseId = data.case_id ?? null;
     let q = context.supabase
       .from("proposal_versions")
       .select("id, case_id, label, description, origin, pinned, form, output, created_at")
       .eq("organization_id", context.organizationId);
-    q = caseId === null ? q.is("case_id", null) : q.eq("case_id", caseId);
+    if (data.proposal_id) q = q.eq("proposal_id", data.proposal_id);
+    else {
+      q = q.is("proposal_id", null).eq("created_by_user_id", context.userId);
+      q = caseId === null ? q.is("case_id", null) : q.eq("case_id", caseId);
+    }
     const { data: rows, error } = await q
       .order("pinned", { ascending: false })
       .order("created_at", { ascending: false });
@@ -136,6 +148,7 @@ export const createProposalVersion = createServerFn({ method: "POST" })
   .inputValidator((i: unknown) =>
     z
       .object({
+        proposal_id: optionalUuid,
         case_id: optionalUuid,
         label: z.string().trim().min(1).max(200),
         description: z.string().max(2000).nullable().optional(),
@@ -147,11 +160,16 @@ export const createProposalVersion = createServerFn({ method: "POST" })
       .parse(i),
   )
   .handler(async ({ data, context }) => {
+    if (data.proposal_id)
+      await (
+        await import("./proposal-scope.server")
+      ).checkProposalScope(context, data.proposal_id, "crm.proposals_create");
     const { data: row, error } = await context.supabase
       .from("proposal_versions")
       .insert({
         organization_id: context.organizationId,
         created_by_user_id: context.userId,
+        proposal_id: data.proposal_id ?? null,
         case_id: data.case_id ?? null,
         label: data.label,
         description: data.description ?? null,
@@ -179,6 +197,9 @@ export const updateProposalVersion = createServerFn({ method: "POST" })
       .parse(i),
   )
   .handler(async ({ data, context }) => {
+    await (
+      await import("./proposal-scope.server")
+    ).checkProposalChild(context, "proposal_versions", data.id);
     const patch: { label?: string; description?: string | null; pinned?: boolean } = {};
     if (data.label !== undefined) patch.label = data.label;
     if (data.description !== undefined) patch.description = data.description;
@@ -197,6 +218,9 @@ export const deleteProposalVersion = createServerFn({ method: "POST" })
   .middleware([requireOrgPermission("proposals.use")])
   .inputValidator((i: unknown) => z.object({ id: z.string().uuid() }).parse(i))
   .handler(async ({ data, context }) => {
+    await (
+      await import("./proposal-scope.server")
+    ).checkProposalChild(context, "proposal_versions", data.id);
     const { error } = await context.supabase
       .from("proposal_versions")
       .delete()
@@ -212,18 +236,17 @@ export const deleteProposalVersion = createServerFn({ method: "POST" })
  */
 export const deleteAllProposalVersions = createServerFn({ method: "POST" })
   .middleware([requireOrgPermission("proposals.use")])
-  .inputValidator((i: unknown) =>
-    z.object({ case_id: optionalUuid }).parse(i ?? {}),
-  )
+  .inputValidator((i: unknown) => z.object({ case_id: optionalUuid }).parse(i ?? {}))
   .handler(async ({ data, context }) => {
     const caseId = data.case_id ?? null;
     let q = context.supabase
       .from("proposal_versions")
       .delete()
-      .eq("organization_id", context.organizationId);
+      .eq("organization_id", context.organizationId)
+      .eq("created_by_user_id", context.userId)
+      .is("proposal_id", null);
     q = caseId === null ? q.is("case_id", null) : q.eq("case_id", caseId);
     const { error } = await q;
     if (error) throw error;
     return { ok: true };
   });
-

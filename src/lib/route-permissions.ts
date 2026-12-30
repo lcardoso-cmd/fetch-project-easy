@@ -39,7 +39,7 @@ export const ROUTE_RULES: readonly RouteRule[] = [
   { prefix: "/assistente", permission: "ai.use" },
   { prefix: "/comercial", permission: "crm.view" },
   { prefix: "/propostas", permission: "proposals.use" },
-  { prefix: "/publicacoes", permission: "publications.use" },
+  // Radar individual disponível ao membro. Feed, termos e histórico exigem publications.use no servidor.
   { prefix: "/monitoring", permission: "publications.use" },
   { prefix: "/marketing", permission: "marketing.use" },
 ];

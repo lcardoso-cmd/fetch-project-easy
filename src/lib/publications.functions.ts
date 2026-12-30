@@ -1,22 +1,23 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { requireOrg } from "@/lib/org-middleware";
+import {parseOab,exactCnj} from "./publications/radar";
+import {requireOrgPermission} from "@/lib/org-middleware";
 
 const TermInput = z.object({
   id: z.string().uuid().optional(),
   kind: z.enum(["oab", "advogado", "parte", "cnj"]),
-  value: z.string().min(2).max(200),
+  value: z.string().min(1).max(200),
   uf: z.string().length(2).optional().nullable(),
   label: z.string().max(120).optional().nullable(),
   case_id: z.string().uuid().nullable().optional(),
   responsible_user_id: z.string().uuid().nullable().optional(),
   active: z.boolean().default(true),
   use_paid_fallback: z.boolean().default(false),
-  deadline_days: z.number().int().min(0).max(60).default(5),
+  deadline_days: z.number().int().min(0).max(60).default(0),
 });
 
 export const listTerms = createServerFn({ method: "GET" })
-  .middleware([requireOrg])
+  .middleware([requireOrgPermission("publications.use")])
   .handler(async ({ context }) => {
     const { data, error } = await context.supabase
       .from("monitoring_terms")
@@ -28,10 +29,17 @@ export const listTerms = createServerFn({ method: "GET" })
   });
 
 export const upsertTerm = createServerFn({ method: "POST" })
-  .middleware([requireOrg])
+  .middleware([requireOrgPermission("publications.use")])
   .inputValidator((i: unknown) => TermInput.parse(i))
   .handler(async ({ data, context }) => {
     const { id, ...rest } = data;
+    if (rest.kind==="oab") {
+      const reg=parseOab(rest.value,rest.uf);
+      if (!reg) throw new Error("Informe o número e a UF da OAB.");
+      rest.value=reg.number;
+      rest.uf=reg.uf;
+    } else if(rest.kind==="cnj"&&!exactCnj(rest.value)) throw new Error("Informe o número completo do processo.");
+    rest.use_paid_fallback=false;
     if (id) {
       const { data: row, error } = await context.supabase
         .from("monitoring_terms")
@@ -53,7 +61,7 @@ export const upsertTerm = createServerFn({ method: "POST" })
   });
 
 export const deleteTerm = createServerFn({ method: "POST" })
-  .middleware([requireOrg])
+  .middleware([requireOrgPermission("publications.use")])
   .inputValidator((i: unknown) => z.object({ id: z.string().uuid() }).parse(i))
   .handler(async ({ data, context }) => {
     const { error } = await context.supabase
@@ -75,7 +83,7 @@ const ListPubsInput = z.object({
 });
 
 export const listPublications = createServerFn({ method: "GET" })
-  .middleware([requireOrg])
+  .middleware([requireOrgPermission("publications.use")])
   .inputValidator((i: unknown) => ListPubsInput.parse(i ?? {}))
   .handler(async ({ data, context }) => {
     let q = context.supabase
@@ -109,7 +117,7 @@ export const listPublications = createServerFn({ method: "GET" })
   });
 
 export const getPublication = createServerFn({ method: "GET" })
-  .middleware([requireOrg])
+  .middleware([requireOrgPermission("publications.use")])
   .inputValidator((i: unknown) => z.object({ id: z.string().uuid() }).parse(i))
   .handler(async ({ data, context }) => {
     const { data: row, error } = await context.supabase
@@ -123,7 +131,7 @@ export const getPublication = createServerFn({ method: "GET" })
   });
 
 export const updatePublication = createServerFn({ method: "POST" })
-  .middleware([requireOrg])
+  .middleware([requireOrgPermission("publications.use")])
   .inputValidator((i: unknown) =>
     z
       .object({
@@ -147,7 +155,7 @@ export const updatePublication = createServerFn({ method: "POST" })
   });
 
 export const countUnreadPublications = createServerFn({ method: "GET" })
-  .middleware([requireOrg])
+  .middleware([requireOrgPermission("publications.use")])
   .handler(async ({ context }) => {
     const { count, error } = await context.supabase
       .from("publications")
@@ -161,7 +169,7 @@ export const countUnreadPublications = createServerFn({ method: "GET" })
 const THROTTLE_MS = 5 * 60 * 1000;
 
 export const runFetchNow = createServerFn({ method: "POST" })
-  .middleware([requireOrg])
+  .middleware([requireOrgPermission("publications.use")])
   .inputValidator((i: unknown) =>
     z.object({ termIds: z.array(z.string().uuid()).optional() }).parse(i ?? {}),
   )
@@ -177,8 +185,9 @@ export const runFetchNow = createServerFn({ method: "POST" })
     const { data: terms, error } = await q;
     if (error) throw error;
 
+    if (!terms?.length) throw new Error("Cadastre ou ative um termo para consultar o DJEN.");
     const now = Date.now();
-    const results: Array<{ term_id: string; captured: number; matched: number; skipped?: boolean; sources?: string[] }> = [];
+    const results: Array<{ term_id: string; captured: number; matched: number; skipped?: boolean; failed?:boolean; sources?: string[] }> = [];
     for (const term of terms ?? []) {
       if (term.last_run_at && now - new Date(term.last_run_at).getTime() < THROTTLE_MS) {
         results.push({ term_id: term.id, captured: 0, matched: 0, skipped: true });
@@ -188,14 +197,15 @@ export const runFetchNow = createServerFn({ method: "POST" })
         const r = await runPipelineForTerm(context.supabase, term);
         results.push({ term_id: term.id, captured: r.captured, matched: r.matched, sources: r.sourcesTried });
       } catch (e) {
-        results.push({ term_id: term.id, captured: 0, matched: 0, sources: [e instanceof Error ? e.message : "error"] });
+        results.push({ term_id: term.id, captured: 0, matched: 0, failed:true,sources:["djen"] });
       }
     }
+    if(results.every(r=>r.failed)) throw new Error("A consulta ao DJEN falhou. Verifique o histórico e tente novamente.");
     return { results, totalCaptured: results.reduce((a, r) => a + r.captured, 0) };
   });
 
 export const listFetchLog = createServerFn({ method: "GET" })
-  .middleware([requireOrg])
+  .middleware([requireOrgPermission("publications.use")])
   .inputValidator((i: unknown) => z.object({ limit: z.number().int().min(1).max(100).default(30) }).parse(i ?? {}))
   .handler(async ({ data, context }) => {
     const { data: rows, error } = await context.supabase

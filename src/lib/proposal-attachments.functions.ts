@@ -31,24 +31,36 @@ export type ExtractedProposalFields = {
   case_type: string | null;
 };
 
-const CaseIdFilter = z.object({ case_id: z.string().uuid().nullable() });
+const CaseIdFilter = z.object({
+  proposal_id: z.string().uuid().nullish(),
+  case_id: z.string().uuid().nullable(),
+});
 
 export const listProposalAttachments = createServerFn({ method: "GET" })
   .middleware([requireOrgPermission("proposals.use")])
   .inputValidator((i: unknown) => CaseIdFilter.parse(i))
   .handler(async ({ data, context }) => {
+    if (data.proposal_id)
+      await (
+        await import("./proposal-scope.server")
+      ).checkProposalScope(context, data.proposal_id, "crm.view");
     let q = context.supabase
       .from("proposal_attachments")
       .select("*")
       .eq("organization_id", context.organizationId)
       .order("created_at", { ascending: false });
-    q = data.case_id === null ? q.is("case_id", null) : q.eq("case_id", data.case_id);
+    if (data.proposal_id) q = q.eq("proposal_id", data.proposal_id);
+    else {
+      q = q.is("proposal_id", null).eq("created_by_user_id", context.userId);
+      q = data.case_id === null ? q.is("case_id", null) : q.eq("case_id", data.case_id);
+    }
     const { data: rows, error } = await q;
     if (error) throw error;
     return (rows ?? []) as ProposalAttachment[];
   });
 
 const RegisterSchema = z.object({
+  proposal_id: z.string().uuid().nullish(),
   case_id: z.string().uuid().nullable(),
   filename: z.string().min(1).max(300),
   file_type: z.string().max(120),
@@ -60,12 +72,17 @@ export const registerProposalAttachment = createServerFn({ method: "POST" })
   .middleware([requireOrgPermission("proposals.use")])
   .inputValidator((i: unknown) => RegisterSchema.parse(i))
   .handler(async ({ data, context }) => {
+    if (data.proposal_id)
+      await (
+        await import("./proposal-scope.server")
+      ).checkProposalScope(context, data.proposal_id, "crm.proposals_create");
     const { data: row, error } = await context.supabase
       .from("proposal_attachments")
       .insert({
         organization_id: context.organizationId,
         created_by_user_id: context.userId,
         case_id: data.case_id,
+        proposal_id: data.proposal_id ?? null,
         filename: data.filename,
         file_type: data.file_type,
         file_size: data.file_size,
@@ -82,6 +99,9 @@ export const deleteProposalAttachment = createServerFn({ method: "POST" })
   .middleware([requireOrgPermission("proposals.use")])
   .inputValidator((i: unknown) => z.object({ id: z.string().uuid() }).parse(i))
   .handler(async ({ data, context }) => {
+    await (
+      await import("./proposal-scope.server")
+    ).checkProposalChild(context, "proposal_attachments", data.id);
     const { data: row } = await context.supabase
       .from("proposal_attachments")
       .select("storage_path")
@@ -111,6 +131,9 @@ export const extractProposalAttachment = createServerFn({ method: "POST" })
   .middleware([requireOrgPermission("proposals.use")])
   .inputValidator((i: unknown) => z.object({ id: z.string().uuid() }).parse(i))
   .handler(async ({ data, context }) => {
+    await (
+      await import("./proposal-scope.server")
+    ).checkProposalChild(context, "proposal_attachments", data.id);
     const { data: att, error: selErr } = await context.supabase
       .from("proposal_attachments")
       .select("*")
@@ -167,7 +190,11 @@ ${snippet}
 
       let parsed: Record<string, unknown> = {};
       try {
-        const raw = ai.content.trim().replace(/^```json\s*/i, "").replace(/```$/i, "").trim();
+        const raw = ai.content
+          .trim()
+          .replace(/^```json\s*/i, "")
+          .replace(/```$/i, "")
+          .trim();
         parsed = JSON.parse(raw);
       } catch {
         parsed = {};
@@ -254,23 +281,23 @@ export const convertProposalToCase = createServerFn({ method: "POST" })
         .from("proposal_attachments")
         .select("*")
         .in("id", data.attachment_ids)
+        .is("proposal_id", null)
+        .eq("created_by_user_id", context.userId)
         .eq("organization_id", context.organizationId);
 
       for (const att of atts ?? []) {
         try {
-          const { error: docErr } = await context.supabase
-            .from("documents")
-            .insert({
-              organization_id: context.organizationId,
-        created_by_user_id: context.userId,
-              case_id: newCase.id,
-              filename: att.filename,
-              file_type: att.file_type,
-              file_size: att.file_size,
-              storage_path: att.storage_path,
-              extracted_text: att.extracted_text ?? null,
-              processing_status: "pending",
-            });
+          const { error: docErr } = await context.supabase.from("documents").insert({
+            organization_id: context.organizationId,
+            created_by_user_id: context.userId,
+            case_id: newCase.id,
+            filename: att.filename,
+            file_type: att.file_type,
+            file_size: att.file_size,
+            storage_path: att.storage_path,
+            extracted_text: att.extracted_text ?? null,
+            processing_status: "pending",
+          });
           if (docErr) throw docErr;
           // Atualiza o attachment para apontar ao caso (mantém histórico)
           await context.supabase
@@ -293,6 +320,8 @@ export const convertProposalToCase = createServerFn({ method: "POST" })
         .select("id")
         .eq("organization_id", context.organizationId)
         .is("case_id", null)
+        .is("proposal_id", null)
+        .eq("created_by_user_id", context.userId)
         .maybeSingle();
       if (draft) {
         await context.supabase

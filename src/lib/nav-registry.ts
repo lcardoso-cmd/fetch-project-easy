@@ -128,8 +128,7 @@ export const NAV_ENTRIES: Record<NavKey, NavEntry> = {
     requires: "crm.view",
   },
   monitoring: {
-    base: "Monitoramento de publicações oficiais.",
-    requires: "publications.use",
+    base: "Processos localizados no DJEN pela OAB do seu perfil.",
   },
   marketing: {
     base: "Materiais e campanhas de marketing.",

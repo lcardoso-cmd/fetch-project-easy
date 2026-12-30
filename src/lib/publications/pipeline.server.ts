@@ -1,9 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { fetchFromDJEN } from "./sources/djen";
-import { fetchFromFirecrawl } from "./sources/firecrawl";
+import { exactCnj, displayCnj, parseOab } from "./radar";
 import {
-  normalizeOab,
   publicationHash,
   makeSnippet,
   stripAccents,
@@ -16,7 +15,7 @@ type TermRow = Database["public"]["Tables"]["monitoring_terms"]["Row"];
 
 /**
  * Roda o pipeline de captura para 1 termo.
- * Escalonamento: DJEN → Firecrawl → (Codilo, se ativado).
+ * Usa exclusivamente o DJEN, sem serviços pagos de busca.
  * Grava publicações + matches + fetch_log e retorna contagens.
  */
 export async function runPipelineForTerm(
@@ -24,7 +23,11 @@ export async function runPipelineForTerm(
   term: TermRow,
 ): Promise<{ captured: number; matched: number; sourcesTried: string[] }> {
   const sourcesTried: string[] = [];
-  const collected: Array<{ pub: NormalizedPublication; matchedField: string; matchedSnippet: string }> = [];
+  const collected: Array<{
+    pub: NormalizedPublication;
+    matchedField: string;
+    matchedSnippet: string;
+  }> = [];
   const seenHashes = new Set<string>();
 
   // Para parte/advogado: gerar variações do nome uma vez.
@@ -33,8 +36,8 @@ export async function runPipelineForTerm(
 
   // 1) DJEN — para nomes, iterar variações principais (limitado a 4 para custo)
   sourcesTried.push("djen");
-  const djenQueries =
-    variants.length > 0 ? variants.slice(0, 4) : [null];
+  const djenQueries = variants.length > 0 ? variants.slice(0, 4) : [null];
+  let succeeded = false;
   let djenTotal = 0;
   let djenLastStatus: number | undefined;
   let djenLastError: string | undefined;
@@ -46,6 +49,7 @@ export async function runPipelineForTerm(
     djenLastError = djen.error;
     djenLatency += djen.latencyMs;
     if (!djen.ok) continue;
+    succeeded = true;
     for (const p of djen.publications) {
       const h = publicationHash(p);
       if (seenHashes.has(h)) continue;
@@ -63,32 +67,23 @@ export async function runPipelineForTerm(
       });
     }
   }
-  await logFetch(supabase, term, "djen", djenTotal > 0 || djenLastStatus === 200, djenLastStatus, djenLatency, djenTotal, djenLastError);
+  await logFetch(
+    supabase,
+    term,
+    "djen",
+    succeeded,
+    djenLastStatus,
+    djenLatency,
+    djenTotal,
+    djenLastError,
+  );
 
-  // 2) Firecrawl fallback quando DJEN vazio ou falhou
-  if (djenTotal === 0 && termQueryString(term).length >= 3) {
-    sourcesTried.push("firecrawl");
-    const fc = await fetchFromFirecrawl({ query: termQueryString(term), limit: 8 });
-    await logFetch(supabase, term, "firecrawl", fc.ok, fc.httpStatus, fc.latencyMs, fc.publications.length, fc.error, 0.001);
-    if (fc.ok) {
-      for (const p of fc.publications) {
-        if (variants.length > 0 && !contentMatchesAnyVariant(p.content, variants)) continue;
-        const h = publicationHash(p);
-        if (seenHashes.has(h)) continue;
-        seenHashes.add(h);
-        collected.push({ pub: p, matchedField: matchedFieldFor(term), matchedSnippet: makeSnippet(p.content) });
-      }
-    }
-  }
-
-  // 3) Codilo (placeholder — só ativa se termo pediu e chave existir)
-  if (term.use_paid_fallback && collected.length === 0 && process.env.CODILO_API_KEY) {
-    sourcesTried.push("codilo");
-    await logFetch(supabase, term, "codilo", false, undefined, 0, 0, "Fonte paga não implementada nesta versão.", 0);
-  }
-
+  if (!succeeded) throw new Error("Consulta ao DJEN indisponível.");
   if (collected.length === 0) {
-    await supabase.from("monitoring_terms").update({ last_run_at: new Date().toISOString() }).eq("id", term.id);
+    await supabase
+      .from("monitoring_terms")
+      .update({ last_run_at: new Date().toISOString() })
+      .eq("id", term.id);
     return { captured: 0, matched: 0, sourcesTried };
   }
 
@@ -98,20 +93,17 @@ export async function runPipelineForTerm(
     const hash = publicationHash(pub);
 
     // Tentar auto-vincular a caso pelo CNJ
-    let caseId: string | null = null;
-    if (pub.cnj) {
-      const digits = pub.cnj.replace(/\D/g, "");
-      const { data: caseMatch } = await supabase
+    const cnj = exactCnj(pub.cnj);
+    let caseId: string | null = term.case_id;
+    if (cnj) {
+      const { data: matches, error } = await supabase
         .from("cases")
         .select("id")
         .eq("organization_id", term.organization_id)
-        .not("case_number", "is", null)
-        .limit(1)
-        .filter("case_number", "ilike", `%${digits.slice(-10)}%`)
-        .maybeSingle();
-      caseId = caseMatch?.id ?? term.case_id ?? null;
-    } else {
-      caseId = term.case_id ?? null;
+        .in("case_number", [cnj, displayCnj(cnj)])
+        .limit(2);
+      if (error) throw error;
+      caseId = matches?.length === 1 ? matches[0].id : null;
     }
 
     const { data: inserted, error } = await supabase
@@ -133,24 +125,30 @@ export async function runPipelineForTerm(
           status: "new",
           case_id: caseId,
         },
-        { onConflict: "organization_id,hash", ignoreDuplicates: false },
+        { onConflict: "organization_id,hash", ignoreDuplicates: true },
       )
-      .select("id, created_at")
-      .single();
+      .select("id")
+      .maybeSingle();
 
-    if (error || !inserted) continue;
-
-    // A publicação é "nova" para o feed apenas se acabou de ser inserida.
-    // Como usamos upsert, comparamos created_at ~ agora (< 5s).
-    const isNew = Date.now() - new Date(inserted.created_at).getTime() < 5000;
-    if (isNew) captured++;
-
-    // Registrar match (idempotente por unique)
-    await supabase
+    if (error) throw error;
+    // Conflitos não devem reabrir itens lidos nem desfazer o vínculo escolhido.
+    const id =
+      inserted?.id ??
+      (
+        await supabase
+          .from("publications")
+          .select("id")
+          .eq("organization_id", term.organization_id)
+          .eq("hash", hash)
+          .single()
+      ).data?.id;
+    if (!id) throw new Error("Publicação indisponível no escritório.");
+    if (inserted) captured++;
+    const match = await supabase
       .from("publication_term_matches")
       .upsert(
         {
-          publication_id: inserted.id,
+          publication_id: id,
           organization_id: term.organization_id,
           term_id: term.id,
           matched_field: matchedField,
@@ -158,9 +156,10 @@ export async function runPipelineForTerm(
         },
         { onConflict: "publication_id,term_id", ignoreDuplicates: true },
       );
+    if (match.error) throw match.error;
 
     // Se novo e vinculado a caso, criar tarefa com deadline
-    if (isNew && caseId && term.deadline_days > 0) {
+    if (inserted && caseId && term.deadline_days > 0) {
       const due = new Date();
       due.setDate(due.getDate() + term.deadline_days);
       const { data: task } = await supabase
@@ -185,14 +184,12 @@ export async function runPipelineForTerm(
   }
 
   const matched = collected.length;
-  await supabase.from("monitoring_terms").update({ last_run_at: new Date().toISOString() }).eq("id", term.id);
+  await supabase
+    .from("monitoring_terms")
+    .update({ last_run_at: new Date().toISOString() })
+    .eq("id", term.id);
 
   return { captured, matched, sourcesTried };
-}
-
-function termQueryString(term: TermRow): string {
-  if (term.kind === "oab") return normalizeOab(term.value, term.uf);
-  return term.value.trim();
 }
 
 function matchedFieldFor(term: TermRow): string {
@@ -202,11 +199,14 @@ function matchedFieldFor(term: TermRow): string {
 async function tryDjen(term: TermRow, variantOverride?: string | null) {
   const base = { itensPorPagina: 50 as number };
   if (term.kind === "oab") {
-    const [num, uf] = term.value.includes("/") ? term.value.split("/") : [term.value, term.uf ?? ""];
-    return fetchFromDJEN({ ...base, numeroOab: `${num.replace(/\D/g, "")}/${(uf ?? "").toUpperCase()}` });
+    const reg = parseOab(term.value, term.uf);
+    if (!reg) throw new Error("OAB sem UF ou inválida.");
+    return fetchFromDJEN({ ...base, numeroOab: reg.key });
   }
-  if (term.kind === "advogado") return fetchFromDJEN({ ...base, nomeAdvogado: variantOverride ?? term.value });
-  if (term.kind === "parte") return fetchFromDJEN({ ...base, nomeParte: variantOverride ?? term.value });
+  if (term.kind === "advogado")
+    return fetchFromDJEN({ ...base, nomeAdvogado: variantOverride ?? term.value });
+  if (term.kind === "parte")
+    return fetchFromDJEN({ ...base, nomeParte: variantOverride ?? term.value });
   if (term.kind === "cnj") return fetchFromDJEN({ ...base, numeroProcesso: term.value });
   return { ok: false, latencyMs: 0, error: "kind desconhecido", publications: [] };
 }
