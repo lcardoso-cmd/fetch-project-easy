@@ -612,7 +612,7 @@ function AuthPage() {
 
           </form>
           <p className="text-left text-[13px] leading-relaxed text-muted-foreground">
-            Primeiro acesso? Abra o link de convite enviado pelo administrador do escritório.
+            Acesso por convite durante a validação do JurisMind AI. No primeiro acesso, abra o link enviado pelo administrador do escritório.
           </p>
         </div>
       </div>

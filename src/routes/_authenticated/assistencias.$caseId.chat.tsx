@@ -139,7 +139,7 @@ function CaseChatFullPage() {
   }
 
   return (
-    <div className="flex h-[calc(100dvh-10rem-env(safe-area-inset-bottom,0px))] lg:h-[calc(100dvh-8rem)] min-h-0 flex-col">
+    <div className="jm-case-chat flex h-[calc(100dvh-10rem-env(safe-area-inset-bottom,0px))] lg:h-[calc(100dvh-8rem)] min-h-0 flex-col">
       <div className="flex shrink-0 items-center gap-3 border-b bg-background/95 px-4 py-2 backdrop-blur">
         <Button variant="ghost" size="sm" asChild>
           <Link to="/assistencias/$caseId" params={{ caseId }}>

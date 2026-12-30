@@ -49,7 +49,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { activityTitle, pendingImages, readingSummary } from "@/lib/documents/reading-status";
-import { isDocUsable } from "@/lib/documents/usable";
+import { isDocUsable, isReading } from "@/lib/documents/usable";
 import { baseDocumentName } from "@/lib/documents/naming";
 import { ConfirmActionButton } from "./confirm-action-button";
 import { UploadDialog } from "./upload-dialog";
@@ -110,6 +110,10 @@ function jobDetail(job: IndexJobView | undefined): string | null {
   }
   if (job.status === "queued") {
     const warning = job.step_warning ? ` ${job.step_warning}` : "";
+    if (job.stalled) {
+      const saved = job.pages_done ? ` Progresso salvo em ${job.pages_done} de ${job.pages_total ?? "?"} páginas.` : "";
+      return `Fila sem atividade há mais de cinco minutos.${saved} Use “Processar agora” para solicitar a retomada.`;
+    }
     if (isResuming(job)) {
       const action =
         job.stage === "verifying_text"
@@ -316,14 +320,14 @@ function StatusCell({
       icon: AlertTriangle,
       color: "text-amber-500",
       label: "Sem texto",
-      hint: 'Nenhum texto foi extraído. Tente reindexar ou use "Reprocessar com visão (OCR)".',
+      hint: 'Sem trechos para consulta. Tente novamente para verificar a camada de texto antes de usar OCR.',
     },
   };
   const info = job?.stalled
     ? {
         icon: AlertTriangle,
         color: "text-amber-500",
-        label: "Processamento interrompido",
+        label: job.status === "queued" ? "Fila sem atividade" : "Processamento interrompido",
         hint: 'O servidor deixou de atualizar este documento. Use "Processar agora" para retomar do último ponto salvo.',
       }
     : isError
@@ -361,7 +365,7 @@ function StatusCell({
             });
   const Icon = info.icon;
   // Fora do documento em leitura, mostramos apenas o estado — sem detalhes nem barras.
-  const brief = compact && !isError && !isPartial && imagePages === 0;
+  const brief = compact && !isEmpty && !isError && !isPartial && imagePages === 0;
   const badge = (
     <TooltipProvider delayDuration={150}>
       <Tooltip>
@@ -451,7 +455,7 @@ function StatusCell({
                   ? "Retomar a leitura deste documento?"
                   : "Processar este documento agora?"
               }
-              description="A leitura deste documento passa à frente na fila e começa imediatamente. Isso pode deixar os outros documentos um pouco mais lentos."
+              description="A solicitação pode retomar outros documentos da fila e consumir créditos de IA. O progresso já salvo será preservado."
               confirmLabel={status === "cancelled" ? "Retomar leitura" : "Processar agora"}
             />
           )}
@@ -527,7 +531,7 @@ export function DocumentList({
   const docUrlFn = useServerFn(getDocumentUrl);
 
   const pending = documents.some(
-    (d) => !isDocUsable(d.processing_status) && d.processing_status !== "cancelled",
+    (d) => isReading(d.processing_status),
   );
   const jobsQuery = useQuery({
     queryKey: ["index-jobs", caseId],
@@ -536,7 +540,7 @@ export function DocumentList({
     refetchInterval: pending ? 6_000 : false,
   });
   const jobs = new Map((jobsQuery.data?.jobs ?? []).map((j) => [j.document_id, j] as const));
-  const stalledCount = (jobsQuery.data?.jobs ?? []).filter((job) => job.stalled).length;
+  const stalledCount = (jobsQuery.data?.jobs ?? []).filter((job) => job.status === "running" && job.stalled).length;
 
   // Cada leitura do andamento também atualiza a lista de documentos.
   const jobsSignature = (jobsQuery.data?.jobs ?? [])
@@ -637,7 +641,7 @@ export function DocumentList({
   const onVision = async (id: string, name: string) => {
     if (
       !confirm(
-        `Reprocessar "${name}" usando visão (OCR multimodal)?\n\nRecomendado para PDFs escaneados ou com pouco texto extraível. Pode levar alguns segundos e consumir mais créditos.`,
+        `Revisar "${name}" e ler as páginas sem texto por OCR?\n\nEm PDFs, o OCR é reservado às páginas de imagem sem texto suficiente. A leitura pode consumir créditos de IA.`,
       )
     )
       return;

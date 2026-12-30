@@ -1,3 +1,4 @@
+import { isDocUsable, withIndexStatus } from "./documents/usable";
 // Tools de consulta direta ao banco (dados reais do caso), usadas pelo chat
 // jurídico junto do RAG. Diferente dos trechos recuperados por similaridade,
 // aqui o modelo consulta as tabelas de verdade: documentos, páginas completas,
@@ -141,6 +142,7 @@ export const dbToolDefs: ToolDef[] = [
 ];
 
 interface DocRow {
+  indexed_chunks: number;
   id: string;
   filename: string;
   processing_status: string;
@@ -176,11 +178,11 @@ export async function runDbTool(opts: {
     const { data } = await supabase
       .from("documents")
       .select(
-        "id, filename, processing_status, page_count, page_offset, part_index, part_count, split_group_id, file_size, created_at",
+        "id, filename, processing_status, page_count, page_offset, part_index, part_count, split_group_id, file_size, created_at, document_chunks(count)",
       )
       .eq("case_id", caseId)
       .order("created_at", { ascending: true });
-    return (data ?? []) as DocRow[];
+    return (data ?? []).map(withIndexStatus) as DocRow[];
   };
 
   if (name === "consult_process_status") {
@@ -195,26 +197,8 @@ export async function runDbTool(opts: {
     });
   }
 
-  const chunkCounts = async (docIds: string[]) => {
-    const counts = new Map<string, number>();
-    if (docIds.length === 0) return counts;
-    // Contagem por documento (head + count é barato e respeita a RLS)
-
-    await Promise.all(
-      docIds.map(async (id) => {
-        const { count } = await supabase
-          .from("document_chunks")
-          .select("id", { count: "exact", head: true })
-          .eq("document_id", id);
-        counts.set(id, count ?? 0);
-      }),
-    );
-    return counts;
-  };
-
   if (name === "list_case_documents") {
     const docs = await fetchDocs();
-    const counts = await chunkCounts(docs.map((d) => d.id));
     return {
       total: docs.length,
       documents: docs.map((d) => ({
@@ -224,7 +208,7 @@ export async function runDbTool(opts: {
         status_leitura: d.processing_status,
         paginas: d.page_count,
         primeira_pagina_original: d.page_offset + 1,
-        trechos_indexados: counts.get(d.id) ?? 0,
+        trechos_indexados: d.indexed_chunks,
         enviado_em: d.created_at,
       })),
     };
@@ -233,9 +217,9 @@ export async function runDbTool(opts: {
   if (name === "case_overview") {
     const docs = await fetchDocs();
     const ready = docs.filter(
-      (d) => d.processing_status === "ready" || d.processing_status.startsWith("partial"),
+      (d) => isDocUsable(d.processing_status),
     );
-    const failed = docs.filter((d) => d.processing_status === "failed");
+    const failed = docs.filter((d) => d.processing_status.startsWith("error") || ["failed", "empty", "cancelled"].includes(d.processing_status));
     const pending = docs.filter((d) => !ready.includes(d) && !failed.includes(d));
     const nowIso = new Date().toISOString();
     const [{ count: chunks }, tasks, events, pubs, proposals] = await Promise.all([

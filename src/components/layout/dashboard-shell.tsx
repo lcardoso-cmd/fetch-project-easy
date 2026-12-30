@@ -786,7 +786,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
 
   return (
     <TooltipProvider delayDuration={200}>
-      <div className="flex h-dvh w-full overflow-hidden bg-background">
+      <div className="jm-shell flex h-dvh w-full overflow-hidden bg-background">
         {/* Sidebar desktop */}
         <aside
           style={{ width: collapsed ? SIDEBAR_W_COLLAPSED : SIDEBAR_W }}
@@ -808,8 +808,8 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
             >
               <JurisMindMark size={22} context={JURISMIND_CONTEXT.header} interactive />
               {!collapsed && (
-                <span className="truncate font-heading text-[16px] font-semibold leading-5 tracking-tight text-sidebar-foreground">
-                  JurisMind
+                <span className="truncate font-sans text-[17px] font-semibold leading-5 tracking-tight text-sidebar-foreground">
+                  JurisMind AI
                 </span>
               )}
             </Link>
@@ -876,8 +876,8 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
                   <SheetTitle className="sr-only">Menu de navegação</SheetTitle>
                   <div className="flex h-14 shrink-0 items-center gap-2 px-3">
                     <JurisMindMark size={22} context={JURISMIND_CONTEXT.header} interactive />
-                    <span className="truncate font-heading text-[16px] font-semibold text-sidebar-foreground">
-                      JurisMind
+                    <span className="truncate font-sans text-[17px] font-semibold text-sidebar-foreground">
+                      JurisMind AI
                     </span>
                   </div>
                   {canAdminB2B && (
@@ -908,8 +908,8 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
                 className="group flex min-w-0 items-center gap-2 rounded-[6px] outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <JurisMindMark size={25} context={JURISMIND_CONTEXT.header} interactive />
-                <span className="whitespace-nowrap font-heading text-[16px] font-semibold tracking-tight">
-                  JurisMind
+                <span className="whitespace-nowrap font-sans text-[17px] font-semibold tracking-tight">
+                  JurisMind AI
                 </span>
               </Link>
             </div>

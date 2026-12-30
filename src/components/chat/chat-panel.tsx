@@ -1,3 +1,4 @@
+import { useChatViewport } from "@/hooks/use-chat-viewport";
 import { useState, useRef, useEffect } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { askWithRag } from "@/lib/chat.functions";
@@ -37,7 +38,7 @@ export function ChatPanel({
   pendingDocs = 0,
   readyDocs = 0,
 }: {
-  caseId?: string;
+  caseId: string;
   pendingDocs?: number;
   readyDocs?: number;
 }) {
@@ -46,16 +47,18 @@ export function ChatPanel({
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const promptRef = useRef<HTMLTextAreaElement>(null);
+  useChatViewport(promptRef);
   const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!messages.length) return;
-    endRef.current?.scrollIntoView({ behavior: "smooth" });
+    const pane = endRef.current?.parentElement;
+    if (pane) pane.scrollTop = pane.scrollHeight;
   }, [messages]);
 
   const send = async () => {
     const q = input.trim();
-    if (!q || busy) return;
+    if (!caseId || !q || busy) return;
     setInput("");
     const next = [...messages, { role: "user" as const, content: q }];
     setMessages(next);
@@ -68,6 +71,7 @@ export function ChatPanel({
         { role: "assistant", content: stripMarkdown(res.answer), citations: res.citations, steps: res.steps },
       ]);
     } catch (e) {
+      setInput(q);
       const msg = e instanceof Error ? e.message : String(e);
       setMessages([...next, { role: "assistant", content: `Erro: ${msg}` }]);
     } finally {
@@ -76,14 +80,14 @@ export function ChatPanel({
   };
 
   return (
-    <div className="flex h-[calc(100dvh-16rem-env(safe-area-inset-bottom,0px))] min-h-[22rem] flex-col rounded-md border bg-card lg:h-[calc(100dvh-14rem)]">
+    <div className="jm-chat-panel flex h-[calc(100dvh-17rem-env(safe-area-inset-bottom,0px))] min-h-[16rem] flex-col rounded-md border bg-card lg:h-[calc(100dvh-14rem)]">
       {(pendingDocs > 0 || (caseId && readyDocs === 0 && pendingDocs === 0)) && (
         <div className="flex items-start gap-2 border-b bg-amber-50 px-4 py-2 text-xs text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
           <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
           <span>
             {pendingDocs > 0
-              ? `${pendingDocs} documento(s) ainda sendo indexado(s) — respostas podem ficar incompletas até concluir.`
-              : "Nenhum documento indexado neste caso ainda. Faça upload acima para que o chat possa consultá-los."}
+              ? `Leitura em andamento em ${pendingDocs} ${pendingDocs === 1 ? "documento" : "documentos"}. As respostas podem ficar incompletas.`
+              : "Este caso ainda não tem documentos disponíveis para consulta. Confira a leitura na aba Documentos do caso."}
           </span>
         </div>
       )}
@@ -141,23 +145,23 @@ export function ChatPanel({
         <div ref={endRef} />
       </div>
 
-      <div className="border-t p-3">
-        <div className="flex gap-2">
+      <div className="shrink-0 border-t p-3">
+        <div className="jm-composer items-end gap-2">
           <Textarea
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey) {
+              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
                 e.preventDefault();
                 send();
               }
             }}
-            ref={promptRef} aria-label="Pergunta ao JurisMind" placeholder="Escreva sua pergunta"
+            maxLength={8000} ref={promptRef} aria-label="Pergunta ao JurisMind" placeholder="Escreva sua pergunta"
             rows={2}
             className="resize-none"
             disabled={busy}
           />
-          <Button onClick={send} disabled={busy || !input.trim()} size="icon" className="h-auto" aria-label="Enviar mensagem">
+          <Button onClick={send} disabled={busy || !input.trim()} size="icon" className="size-11" aria-label="Enviar mensagem">
             <Send className="h-4 w-4" />
           </Button>
         </div>

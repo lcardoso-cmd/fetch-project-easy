@@ -72,7 +72,7 @@ function GuidePage() {
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4">
           <Link to="/" className="flex items-center gap-2">
             <JurisMindMark size={28} context={JURISMIND_CONTEXT.inline} />
-            <span className="font-heading text-base font-bold text-foreground">JurisMind AI</span>
+            <span className="font-sans text-base font-semibold text-foreground">JurisMind AI</span>
           </Link>
           <Button asChild variant="outline" size="sm">
             <Link to="/entrar" search={{ origem: "guia_peticoes" }}>
@@ -84,7 +84,7 @@ function GuidePage() {
 
       <main>
         {/* Hero */}
-        <section className="bg-[#102442] text-white dark:bg-[#192434]">
+        <section className="bg-brand-navy text-brand-on-navy">
           <div className="mx-auto max-w-3xl px-4 py-16 text-center md:py-24">
             <p className="text-sm font-semibold uppercase tracking-wider text-brand-cyan">
               Guia prático
@@ -207,7 +207,7 @@ function GuidePage() {
               },
             ].map((step, idx) => (
               <li key={step.title} className="flex gap-4">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10 font-heading text-sm font-bold text-primary">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10 font-sans text-sm font-semibold text-primary">
                   {idx + 1}
                 </span>
                 <div>
@@ -331,7 +331,7 @@ function GuidePage() {
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 py-6 md:flex-row">
           <div className="flex items-center gap-2">
             <JurisMindMark size={24} context={JURISMIND_CONTEXT.inline} />
-            <span className="font-heading text-base font-bold text-foreground">JurisMind AI</span>
+            <span className="font-sans text-base font-semibold text-foreground">JurisMind AI</span>
           </div>
           <div className="flex flex-wrap items-center justify-center gap-4 text-sm text-muted-foreground">
             <Link to="/" className="hover:text-foreground">

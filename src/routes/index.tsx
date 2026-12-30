@@ -41,9 +41,8 @@ import socialImage from "@/assets/jurismind-case-agent-og.jpg.asset.json";
 
 const SITE = "https://jurismind.b2bconsulting.com.br/";
 const OG_IMAGE = `https://jurismind.b2bconsulting.com.br${socialImage.url}`;
-const TITLE = "JurisMind AI — transforme cada caso em um agente de IA que trabalha para você";
-const DESCRIPTION =
-  "Cada caso ganha um agente de IA que conhece os autos, executa tarefas e apoia o advogado do início à entrega.";
+const TITLE = "JurisMind AI | Tecnologia jurídica da B2B Consulting";
+const DESCRIPTION = PITCH.hero.subtitle;
 
 export const Route = createFileRoute("/")({
   component: LandingPage,
@@ -231,8 +230,8 @@ function LandingPage() {
       <header className="sticky top-0 z-40 border-b bg-background/85 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
           <Link to="/" className="flex min-w-0 shrink-0 items-center gap-2">
-            <JurisMindMark size={28} context={JURISMIND_CONTEXT.inline} />
-            <span className="whitespace-nowrap font-heading text-lg font-bold tracking-tight text-foreground">
+            <JurisMindMark size={28} context={JURISMIND_CONTEXT.header} />
+            <span className="whitespace-nowrap text-[17px] font-semibold tracking-tight text-[var(--ink)]">
               JurisMind AI
             </span>
           </Link>
@@ -272,9 +271,10 @@ function LandingPage() {
       <main>
         <section className="mx-auto grid max-w-6xl items-center gap-10 px-5 py-12 md:py-20 lg:grid-cols-[1.06fr_1fr] lg:gap-16 lg:py-24">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[.14em] text-[var(--jm-action)]">B2B Consulting / JurisMind AI</p>
-            <h1 className="mt-5 max-w-xl text-balance text-[clamp(2.1rem,4vw,3.45rem)] font-semibold leading-[1.1] tracking-[-.045em] text-[var(--ink)]">{PITCH.hero.title}</h1>
-            <p className="mt-5 max-w-xl text-[17px] leading-relaxed text-muted-foreground">{PITCH.hero.subtitle}</p>
+            <a href="https://www.b2bconsulting.com.br/tecnologia" className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[.14em] text-[var(--jm-action)] hover:underline underline-offset-4">{PITCH.hero.eyebrow}</a>
+            <h1 className="mt-5 max-w-xl text-balance text-[clamp(2.35rem,4.4vw,4.25rem)] font-heading font-normal leading-[1.09] tracking-[-.025em] text-[var(--ink)]">{PITCH.hero.title}</h1>
+            <p className="mt-5 max-w-xl text-[18px] leading-relaxed text-muted-foreground">{PITCH.hero.subtitle}</p>
+            <p className="mt-4 text-sm font-medium text-[var(--ink)]">Em desenvolvimento e validação · Acesso por convite</p>
             <div className="mt-7 flex flex-wrap items-center gap-3">
               {user ? <OpenDashboardButton /> : <TrialSignupButton />}
               <LearnMoreButton className="border-border bg-card text-foreground hover:bg-muted" />
@@ -305,7 +305,7 @@ function LandingPage() {
         <section id="fluxo" className="border-b bg-card">
           <div className="mx-auto max-w-6xl px-4 py-12 sm:py-16">
             <div className="mx-auto max-w-2xl text-center">
-              <h2 className="font-heading text-[1.65rem] font-semibold tracking-tight text-foreground md:text-4xl">
+              <h2 className="font-heading text-[1.85rem] font-normal tracking-tight text-foreground md:text-4xl">
                 {PITCH.flow.title}
               </h2>
               <p className="mt-3 text-lg text-muted-foreground">
@@ -320,11 +320,11 @@ function LandingPage() {
                     <span className="flex h-9 w-9 items-center justify-center rounded-md bg-accent/15 text-accent-foreground dark:text-accent">
                       <s.icon className="h-4 w-4" aria-hidden />
                     </span>
-                    <span className="font-heading text-sm font-bold text-muted-foreground">
+                    <span className="font-sans text-sm font-semibold text-muted-foreground">
                       {s.n}
                     </span>
                   </div>
-                  <h3 className="mt-4 font-heading text-base font-bold text-foreground">{s.t}</h3>
+                  <h3 className="mt-4 font-sans text-base font-semibold text-foreground">{s.t}</h3>
                   <p className="mt-2 text-base leading-relaxed text-muted-foreground">{s.d}</p>
                 </li>
               ))}
@@ -333,14 +333,14 @@ function LandingPage() {
         </section>
 
         {/* 2.5 · DESTAQUE DO GUIA */}
-        <section id="guia" className="border-y bg-[#102442] text-white dark:bg-[#192434]">
+        <section id="guia" className="border-y bg-brand-navy text-brand-on-navy">
           <div className="mx-auto max-w-6xl px-4 py-12 sm:py-16">
             <div className="mx-auto max-w-3xl text-center">
-              <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-sm font-semibold text-blue-200">
+              <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-sm font-semibold text-brand-cyan">
                 <BookOpen className="h-4 w-4" aria-hidden />
                 {PITCH.guideHighlight.eyebrow}
               </span>
-              <h2 className="mt-4 font-heading text-[1.65rem] font-semibold tracking-tight md:text-4xl">
+              <h2 className="mt-4 font-heading text-[1.85rem] font-normal tracking-tight md:text-4xl">
                 {PITCH.guideHighlight.title}
               </h2>
               <p className="mt-4 text-lg text-brand-on-navy/85">
@@ -355,14 +355,14 @@ function LandingPage() {
                   className="rounded-md border border-brand-on-navy/15 bg-brand-on-navy/5 p-5"
                 >
                   <div className="flex items-center justify-between">
-                    <span className="flex h-9 w-9 items-center justify-center rounded-md bg-white/10 text-blue-200">
+                    <span className="flex h-9 w-9 items-center justify-center rounded-md bg-white/10 text-brand-cyan">
                       <s.icon className="h-4 w-4" aria-hidden />
                     </span>
-                    <span className="font-heading text-sm font-bold text-brand-on-navy/60">
+                    <span className="font-sans text-sm font-semibold text-brand-on-navy/60">
                       {s.n}
                     </span>
                   </div>
-                  <h3 className="mt-4 font-heading text-base font-bold text-brand-on-navy">
+                  <h3 className="mt-4 font-sans text-base font-semibold text-brand-on-navy">
                     {s.t}
                   </h3>
                   <p className="mt-2 text-base leading-relaxed text-brand-on-navy/80">{s.d}</p>
@@ -401,7 +401,7 @@ function LandingPage() {
         {/* 3 · DEMONSTRAÇÃO DAS ENTREGAS */}
         <section id="entregas" className="mx-auto max-w-6xl px-4 py-12 sm:py-16">
           <div className="mx-auto max-w-2xl text-center">
-            <h2 className="font-heading text-[1.65rem] font-semibold tracking-tight text-foreground md:text-4xl">
+            <h2 className="font-heading text-[1.85rem] font-normal tracking-tight text-foreground md:text-4xl">
               {PITCH.deliverables.title}
             </h2>
             <p className="mt-3 text-lg text-muted-foreground">
@@ -418,7 +418,7 @@ function LandingPage() {
                 <span className="flex h-9 w-9 items-center justify-center rounded-md bg-primary/10 text-primary">
                   <d.icon className="h-4 w-4" aria-hidden />
                 </span>
-                <h3 className="mt-4 font-heading text-base font-bold text-foreground">{d.t}</h3>
+                <h3 className="mt-4 font-sans text-base font-semibold text-foreground">{d.t}</h3>
                 <p className="mt-2 text-base leading-relaxed text-muted-foreground">{d.d}</p>
               </div>
             ))}
@@ -429,7 +429,7 @@ function LandingPage() {
         <section id="inteligencia" className="border-y bg-card">
           <div className="mx-auto max-w-6xl px-4 py-12 sm:py-16">
             <div className="mx-auto max-w-2xl text-center">
-              <h2 className="font-heading text-[1.65rem] font-semibold tracking-tight text-foreground md:text-4xl">
+              <h2 className="font-heading text-[1.85rem] font-normal tracking-tight text-foreground md:text-4xl">
                 {PITCH.intelligence.title}
               </h2>
               <p className="mt-3 text-lg text-muted-foreground">
@@ -443,7 +443,7 @@ function LandingPage() {
                   <span className="flex h-9 w-9 items-center justify-center rounded-md bg-primary/10 text-primary">
                     <c.icon className="h-4 w-4" aria-hidden />
                   </span>
-                  <h3 className="mt-4 font-heading text-base font-bold text-foreground">{c.t}</h3>
+                  <h3 className="mt-4 font-sans text-base font-semibold text-foreground">{c.t}</h3>
                   <p className="mt-2 text-base leading-relaxed text-muted-foreground">{c.d}</p>
                 </div>
               ))}
@@ -486,7 +486,7 @@ function LandingPage() {
                 <Scale className="h-4 w-4 text-accent-foreground/90 dark:text-accent" aria-hidden />
                 {PITCH.jurisprudence.badge}
               </span>
-              <h2 className="mt-4 font-heading text-[1.65rem] font-semibold tracking-tight text-foreground md:text-4xl">
+              <h2 className="mt-4 font-heading text-[1.85rem] font-normal tracking-tight text-foreground md:text-4xl">
                 {PITCH.jurisprudence.title}
               </h2>
               <p className="mt-4 text-lg text-muted-foreground">
@@ -538,7 +538,7 @@ function LandingPage() {
         <section className="border-y bg-muted/30">
           <div className="mx-auto max-w-6xl px-4 py-12 sm:py-16">
             <div className="mx-auto max-w-3xl text-center">
-              <h2 className="font-heading text-[1.65rem] font-semibold tracking-tight text-foreground md:text-4xl">
+              <h2 className="font-heading text-[1.85rem] font-normal tracking-tight text-foreground md:text-4xl">
                 {PITCH.differentiation.title}
               </h2>
               <p className="mt-3 text-lg text-muted-foreground">
@@ -584,7 +584,7 @@ function LandingPage() {
 
         {/* 7 · PLATAFORMA */}
         <section id="plataforma" className="mx-auto max-w-6xl px-4 py-12 sm:py-16">
-          <h2 className="text-center font-heading text-[1.65rem] font-semibold tracking-tight text-foreground md:text-4xl">
+          <h2 className="text-center font-heading text-[1.85rem] font-normal tracking-tight text-foreground md:text-4xl">
             {PITCH.platform.title}
           </h2>
           <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
@@ -605,7 +605,7 @@ function LandingPage() {
           <div className="mx-auto max-w-6xl px-4 py-12 sm:py-16">
             <div className="grid gap-8 lg:grid-cols-[1fr_1fr] lg:items-center">
               <div>
-                <h2 className="font-heading text-[1.65rem] font-semibold tracking-tight text-foreground md:text-4xl">
+                <h2 className="font-heading text-[1.85rem] font-normal tracking-tight text-foreground md:text-4xl">
                   {PITCH.governance.title}
                 </h2>
                 <p className="mt-4 text-lg text-muted-foreground">
@@ -631,11 +631,11 @@ function LandingPage() {
         </section>
 
         {/* 9 · TESTE GRATUITO / CONTINUIDADE */}
-        <section className="bg-[#102442] text-white dark:bg-[#192434]">
+        <section className="bg-brand-navy text-brand-on-navy">
           <div className="mx-auto max-w-3xl px-4 py-12 sm:py-16 text-center">
             {user ? (
               <>
-                <h2 className="font-heading text-[1.65rem] font-semibold tracking-tight md:text-4xl">
+                <h2 className="font-heading text-[1.85rem] font-normal tracking-tight md:text-4xl">
                   {PITCH.cta.authenticatedTitle}
                 </h2>
                 <p className="mx-auto mt-4 max-w-2xl text-brand-on-navy/85">
@@ -648,7 +648,7 @@ function LandingPage() {
               </>
             ) : (
               <>
-                <h2 className="font-heading text-[1.65rem] font-semibold tracking-tight md:text-4xl">
+                <h2 className="font-heading text-[1.85rem] font-normal tracking-tight md:text-4xl">
                   {PITCH.cta.title}
                 </h2>
                 <p className="mx-auto mt-4 max-w-2xl text-brand-on-navy/85">
@@ -681,16 +681,17 @@ function LandingPage() {
           <div>
             <div className="flex items-center gap-2">
               <JurisMindMark size={26} context={JURISMIND_CONTEXT.inlineLight} />
-              <span className="font-heading text-base font-bold text-foreground">JurisMind AI</span>
+              <span className="font-sans text-base font-semibold text-foreground">JurisMind AI</span>
             </div>
             <p className="mt-3 text-base text-muted-foreground">
               {PITCH.footer.about}
             </p>
             <p className="mt-3 text-base text-muted-foreground">{PITCH.footer.company}</p>
+            <a href="https://www.b2bconsulting.com.br/tecnologia" className="mt-3 inline-flex min-h-11 items-center gap-2 font-medium text-primary hover:underline">Tecnologia na B2B Consulting <span aria-hidden="true">↗</span></a>
           </div>
 
           <nav className="text-base">
-            <p className="font-heading font-bold text-foreground">Plataforma</p>
+            <p className="font-sans font-semibold text-foreground">Plataforma</p>
             <ul className="mt-3 space-y-2 text-muted-foreground">
               {user ? (
                 <>
@@ -733,7 +734,7 @@ function LandingPage() {
           </nav>
 
           <div className="text-base">
-            <p className="font-heading font-bold text-foreground">Institucional</p>
+            <p className="font-sans font-semibold text-foreground">Institucional</p>
             <ul className="mt-3 space-y-2 text-muted-foreground">
               <li>
                 <Link to="/guia/automatizar-peticoes-juridicas-ia" className="whitespace-nowrap hover:text-foreground">

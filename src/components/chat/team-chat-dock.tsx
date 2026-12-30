@@ -151,7 +151,7 @@ export function TeamChatDock() {
     <>
       {/* Janelas de conversa: entram deslizando pela direita */}
       <div
-        className="pointer-events-none fixed bottom-0 z-40 flex flex-row-reverse items-end gap-3 p-0 sm:bottom-4 sm:gap-3"
+        className="jm-chat-dock pointer-events-none fixed bottom-0 z-40 flex flex-row-reverse items-end gap-3 p-0 sm:bottom-4 sm:gap-3"
         style={{ right: railWidth + (isMobile ? 0 : 12) }}
       >
         {open.map((win) => (

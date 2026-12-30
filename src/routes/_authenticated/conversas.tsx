@@ -25,7 +25,7 @@ export const Route = createFileRoute("/_authenticated/conversas")({
 
 function ConversasPage() {
   return (
-    <div className="flex h-[calc(100dvh-10rem-env(safe-area-inset-bottom,0px))] min-h-80 flex-col gap-4 lg:h-[calc(100dvh-8rem)]">
+    <div className="jm-team-page flex h-[calc(100dvh-10rem-env(safe-area-inset-bottom,0px))] min-h-80 flex-col gap-4 lg:h-[calc(100dvh-8rem)]">
       <div>
         <h1 className="text-page-title text-[var(--ink)] [overflow-wrap:anywhere]">
           Conversas

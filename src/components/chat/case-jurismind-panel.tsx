@@ -122,7 +122,7 @@ export function CaseJurisMindPanel({
 
   const docState = useMemo(() => {
     const ready = documents.filter((d) => isDocUsable(d.processing_status)).length;
-    const failed = documents.filter((d) => d.processing_status === "error" || d.processing_status === "failed").length;
+    const failed = documents.filter((d) => d.processing_status.startsWith("error") || ["failed", "empty", "no_content", "cancelled"].includes(d.processing_status)).length;
     const processing = documents.length - ready - failed;
     return { ready, failed, processing, total: documents.length };
   }, [documents]);
@@ -136,7 +136,7 @@ export function CaseJurisMindPanel({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side="right"
-        className="flex h-svh w-full max-w-none flex-col gap-0 p-0 sm:w-[80vw] sm:max-w-[1100px] lg:min-w-[720px]"
+        className="jm-chat-sheet flex h-dvh w-full max-w-none flex-col gap-0 p-0 sm:w-[80vw] sm:max-w-[1100px] lg:min-w-[720px]"
       >
         {/* ── Cabeçalho fixo ── */}
         <header className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b bg-background px-4 py-3 pr-14">
@@ -295,9 +295,9 @@ function DocStateBadge({
     );
   }
   const items = [
-    { n: ready, label: "prontos", icon: CheckCircle2, cls: "text-foreground" },
+    { n: ready, label: ready === 1 ? "pronto" : "prontos", icon: CheckCircle2, cls: "text-foreground" },
     { n: processing, label: "processando", icon: Loader2, cls: "text-muted-foreground" },
-    { n: failed, label: "com erro", icon: AlertCircle, cls: "text-destructive" },
+    { n: failed, label: failed === 1 ? "indisponível" : "indisponíveis", icon: AlertCircle, cls: "text-destructive" },
   ].filter((i) => i.n > 0);
 
   return (

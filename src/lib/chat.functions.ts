@@ -1,3 +1,4 @@
+import { isDocUsable, withIndexStatus } from "./documents/usable";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireAiEnabled } from "@/lib/org-middleware";
@@ -126,17 +127,17 @@ export const summarizeCase = createServerFn({ method: "POST" })
     // RLS já limita ao dono e aos membros autorizados do caso.
     const { data: docs } = await context.supabase
       .from("documents")
-      .select("id, filename, processing_status")
+      .select("id, filename, processing_status, document_chunks(count)")
       .eq("case_id", data.case_id)
       .order("created_at", { ascending: true });
 
-    const docRows = (docs ?? []) as Array<{
+    const docRows = (docs ?? []).map(withIndexStatus) as Array<{
       id: string;
       filename: string;
       processing_status: string;
     }>;
     const indexed = docRows.filter(
-      (d) => d.processing_status === "ready" || d.processing_status.startsWith("partial"),
+      (d) => isDocUsable(d.processing_status),
     );
     const notProcessed = docRows.filter((d) => !indexed.some((i) => i.id === d.id));
 

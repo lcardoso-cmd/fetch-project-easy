@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { isJobActive, isQueueIdle, STALE_MS } from "@/lib/documents/queue-state";
 import { requireOrg } from "@/lib/org-middleware";
 
 export interface IndexJobView {
@@ -28,7 +29,6 @@ export interface IndexJobView {
   pages_total: number | null;
 }
 
-const STALE_MS = 5 * 60 * 1000;
 
 /**
  * Estado real da fila de leitura dos documentos de um caso.
@@ -40,21 +40,23 @@ export const listIndexJobs = createServerFn({ method: "POST" })
   .middleware([requireOrg])
   .inputValidator((i: unknown) => z.object({ case_id: z.string().uuid() }).parse(i))
   .handler(async ({ data, context }) => {
-    const { data: rows } = await context.supabase
+    const { data: rows, error } = await context.supabase
       .from("document_index_jobs")
       .select(
-        "id, document_id, case_id, status, progress, attempt_count, max_attempts, last_error_message, heartbeat_at, locked_at, started_at, created_at",
+        "id, document_id, case_id, status, progress, attempt_count, max_attempts, last_error_message, heartbeat_at, locked_at, started_at, created_at, updated_at",
       )
       .eq("organization_id", context.organizationId)
       .in("status", ["queued", "running", "error", "paused"])
       .order("created_at", { ascending: true });
 
+    if (error) throw new Error("Não foi possível consultar a fila de leitura.");
     const all = rows ?? [];
     const queuedOrder = all
       .filter((r) => r.status === "queued")
       .map((r) => r.document_id as string);
 
     const now = Date.now();
+    const idle = isQueueIdle(all, now);
     const jobs: IndexJobView[] = all
       .filter((r) => r.case_id === data.case_id)
       .map((r) => {
@@ -68,7 +70,6 @@ export const listIndexJobs = createServerFn({ method: "POST" })
           pages_done?: number | null;
           pages_total?: number | null;
         };
-        const beat = Date.parse(r.heartbeat_at ?? r.locked_at ?? r.started_at ?? r.created_at);
         const position = queuedOrder.indexOf(r.document_id as string);
         return {
           document_id: r.document_id as string,
@@ -81,7 +82,8 @@ export const listIndexJobs = createServerFn({ method: "POST" })
           heartbeat_at: (r.heartbeat_at as string | null) ?? null,
           started_at: ((r as { started_at?: string | null }).started_at as string | null) ?? null,
           queue_position: position >= 0 ? position + 1 : null,
-          stalled: r.status === "running" && beat > 0 && now - beat > STALE_MS,
+          stalled: (r.status === "running" && !isJobActive(r, now)) ||
+            (r.status === "queued" && position === 0 && idle),
           percent: typeof progress.percent === "number" ? progress.percent : null,
           step_warning: progress.step_warning ?? null,
           step_attempt: progress.step_attempt ?? null,
@@ -93,8 +95,7 @@ export const listIndexJobs = createServerFn({ method: "POST" })
 
     // A tela apenas relata o estado real. Acordar a fila durante polling cria
     // processadores concorrentes; enqueue e a tarefa de recuperação cuidam disso.
-    const runningNow = all.filter((r) => r.status === "running" &&
-      now - Date.parse(r.heartbeat_at ?? r.locked_at ?? r.started_at ?? r.created_at) <= STALE_MS).length;
+    const runningNow = all.filter((r) => isJobActive(r, now)).length;
     return {
       jobs,
       running_total: runningNow,
@@ -122,17 +123,21 @@ export const forceIndexNow = createServerFn({ method: "POST" })
       .maybeSingle();
     if (!doc) throw new Error("Documento não encontrado");
 
-    const { data: existing } = await context.supabase
+    const { data: existing, error: lookupError } = await context.supabase
       .from("document_index_jobs")
-      .select("id, status")
+      .select("id, status, updated_at, heartbeat_at, locked_at, started_at, created_at")
       .eq("document_id", data.document_id)
       .eq("organization_id", context.organizationId)
       .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle();
 
+    if (lookupError) throw new Error("Não foi possível verificar a leitura atual.");
     if (existing) {
-      const { error } = await context.supabase
+      if (isJobActive(existing, Date.now())) {
+        throw new Error("Este documento já está em leitura. Acompanhe o progresso na fila.");
+      }
+      const { data: changed, error } = await context.supabase
         .from("document_index_jobs")
         .update({
           status: "queued",
@@ -147,8 +152,13 @@ export const forceIndexNow = createServerFn({ method: "POST" })
           // um OCR forçado anteriormente ficava gravado no job para sempre.
           force_vision: data.force_vision ?? false,
         })
-        .eq("id", existing.id);
+        .eq("id", existing.id)
+        .eq("updated_at", existing.updated_at)
+        .eq("status", existing.status)
+        .select("id")
+        .maybeSingle();
       if (error) throw new Error(`Não foi possível liberar a leitura: ${error.message}`);
+      if (!changed) throw new Error("A leitura mudou. Atualize a fila antes de tentar novamente.");
     } else {
       const { error } = await context.supabase.from("document_index_jobs").insert({
         organization_id: context.organizationId,

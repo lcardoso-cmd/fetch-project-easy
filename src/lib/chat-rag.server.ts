@@ -1,3 +1,4 @@
+import { isDocUsable, withIndexStatus } from "./documents/usable";
 // Server-only helper com a lógica de RAG + tool loop compartilhada entre
 // o serverFn `askWithRag` (bloqueante) e o route SSE `/api/chat/stream`.
 import type { ChatMessage, ToolDef } from "./ai.server";
@@ -149,47 +150,51 @@ export async function prepareRagRun(opts: {
     throw new Error("Caso não encontrado ou você não tem acesso a ele.");
   }
 
-  const { data: allDocs } = await supabase
+  const { data: allDocs, error: docsError } = await supabase
     .from("documents")
-    .select("id, filename, processing_status, updated_at")
+    .select("id, filename, processing_status, updated_at, document_chunks(count)")
     .eq("case_id", data.case_id)
     .eq("organization_id", organizationId)
     .order("created_at", { ascending: false });
 
+  if (docsError) throw new Error("Não foi possível conferir os documentos do caso.");
   const selectedSet =
     data.selected_doc_ids && data.selected_doc_ids.length > 0
       ? new Set(data.selected_doc_ids)
       : null;
 
-  const activeDocs = (allDocs ?? []).filter(
+  const activeDocs = (allDocs ?? []).map(withIndexStatus).filter(
     (d: { id: string; processing_status: string }) =>
-      (d.processing_status === "ready" || d.processing_status.startsWith("partial")) &&
+      isDocUsable(d.processing_status) &&
       (!selectedSet || selectedSet.has(d.id)),
   );
 
+  if (selectedSet && activeDocs.length !== selectedSet.size) {
+    throw new Error("A seleção contém documentos indisponíveis. Confira a leitura e selecione novamente.");
+  }
   const tier: Tier = data.model_tier ?? "fast";
   const useAdvancedRetrieval = tier !== "fast";
   const retrievalQueries = tier === "max" ? 3 : 2;
 
   let queries: string[] = [data.question];
   let keywords: string[] = [];
-  if (useAdvancedRetrieval) {
+  if (useAdvancedRetrieval && activeDocs.length > 0) {
     const rw = await rewriteQuery(data.question, retrievalQueries);
     queries = Array.from(new Set([data.question, ...rw.queries])).slice(0, 4);
     keywords = rw.keywords.slice(0, 12);
   }
   const keywordText = keywords.join(" ").trim() || null;
 
-  const embs = await embedTexts(queries);
-  if (!embs || embs.length === 0) throw new Error("Falha ao gerar embedding");
+  const embs = activeDocs.length ? await embedTexts(queries) : [];
+  if (activeDocs.length && !embs?.length) throw new Error("Falha ao gerar embedding");
 
   const activeDocIds = activeDocs.map((d: { id: string }) => d.id);
-  const docFilter = activeDocIds.length > 0 ? activeDocIds : null;
+  const docFilter = activeDocIds;
 
   const { withStepRetry } = await import("./rag/step-retry");
   const listResults = await Promise.all(queries.map(async (q, qi) => {
     const emb = embs[qi];
-    if (!emb) return [] as Candidate[];
+    if (!emb || !docFilter.length) return [] as Candidate[];
     const perQueryLimit = tier === "max" ? 24 : useAdvancedRetrieval ? 18 : 14;
     const hits = await withStepRetry("search", async () => {
       const { data: rpcData, error } = await supabase.rpc("hybrid_search_chunks_v2", {

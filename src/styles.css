@@ -4,10 +4,19 @@
 
 @custom-variant dark (&:is(.dark *));
 
+@font-face { font-family:"IBM Plex Sans"; font-weight:400; font-style:normal; font-display:swap; src:url('/fonts/plex-400.woff2') format('woff2'); }
+@font-face { font-family:"IBM Plex Sans"; font-weight:500; font-style:normal; font-display:swap; src:url('/fonts/plex-500.woff2') format('woff2'); }
+@font-face { font-family:"IBM Plex Sans"; font-weight:600; font-style:normal; font-display:swap; src:url('/fonts/plex-600.woff2') format('woff2'); }
+@font-face { font-family:"Source Serif 4"; font-weight:400; font-style:normal; font-display:swap; src:url('/fonts/serif-400.woff2') format('woff2'); }
+@font-face { font-family:"Source Serif 4"; font-weight:500; font-style:normal; font-display:swap; src:url('/fonts/serif-500.woff2') format('woff2'); }
+@font-face { font-family:"Source Serif 4"; font-weight:600; font-style:normal; font-display:swap; src:url('/fonts/serif-600.woff2') format('woff2'); }
+
 /* Identidade B2B Consulting e JurisMind. */
 @theme inline {
-  --font-heading: "Inter", Arial, sans-serif;
-  --font-body: "Inter", Arial, sans-serif;
+  --font-sans: "IBM Plex Sans", Arial, sans-serif;
+  --font-serif: "Source Serif 4", Georgia, serif;
+  --font-heading: "Source Serif 4", Georgia, serif;
+  --font-body: "IBM Plex Sans", Arial, sans-serif;
 
   /* Escala tipográfica semântica (base 16px do navegador).
    * Nada abaixo de 12px é usado para informação operacional. */
@@ -103,33 +112,33 @@
   --radius: 0.5rem;
 
   /* Cores fixas da marca — idênticas em light/dark. */
-  --brand-navy: oklch(0.154 0.107 264.1);    /* #000038 */
-  --brand-cyan: oklch(0.91 0.155 195);        /* ciano institucional */
-  --brand-on-navy: oklch(1 0 0);             /* glyph branco sobre navy */
-  --brand-surface: oklch(1 0 0);             /* quadrado branco */
+  --brand-navy: #000038;    /* #000038 */
+  --brand-cyan: #00FFFF;        /* ciano institucional */
+  --brand-on-navy: #FFFFFF;             /* glyph branco sobre navy */
+  --brand-surface: #FFFFFF;             /* quadrado branco */
   --brand-on-surface: var(--brand-navy);      /* glyph navy sobre branco */
 
   /* Superfícies do tema claro. */
-  --surface-1: oklch(1 0 0);                   /* #FFFFFF */
+  --surface-1: #FFFFFF;                   /* #FFFFFF */
   --surface-2: oklch(0.961 0.007 268.5);       /* #F0F2F7 */
   --surface-3: oklch(0.932 0.010 268.5);       /* #E7EAF2 */
-  --header: oklch(1 0 0);                      /* cabeçalho branco no claro */
+  --header: #FFFFFF;                      /* cabeçalho branco no claro */
   --meta-foreground: oklch(0.545 0.026 257.8); /* metadados no claro */
 
 
 
 
   /* Tema claro compartilhado com a apresentação institucional. */
-  --background: oklch(0.985 0.003 245);
-  --foreground: oklch(0.29 0.018 255);
-  --ink: oklch(0.23 0.055 258);
-  --jm-action: oklch(0.49 0.21 264);
-  --card: oklch(1 0 0);                        /* #FFFFFF */
+  --background: oklch(.977 .007 85);
+  --foreground: oklch(.235 .047 252);
+  --ink: var(--brand-navy);
+  --jm-action: var(--brand-navy);
+  --card: #FFFFFF;                        /* #FFFFFF */
   --card-foreground: var(--foreground);
-  --popover: oklch(1 0 0);
+  --popover: #FFFFFF;
   --popover-foreground: var(--foreground);
   --primary: var(--brand-navy);
-  --primary-foreground: oklch(1 0 0);
+  --primary-foreground: #FFFFFF;
   --secondary: oklch(0.961 0.007 268.5);       /* #F0F2F7 */
   --secondary-foreground: var(--foreground);
   --muted: oklch(0.961 0.007 268.5);           /* #F0F2F7 */
@@ -137,7 +146,7 @@
   --accent: oklch(0.961 0.007 268.5);
   --accent-foreground: var(--foreground);
   --destructive: oklch(0.52 0.21 25);
-  --destructive-foreground: oklch(1 0 0);
+  --destructive-foreground: #FFFFFF;
   --border: oklch(0.86 0.018 250);
   --input: oklch(0.79 0.022 257);
   --ring: var(--brand-navy);
@@ -150,7 +159,7 @@
   --sidebar-foreground: var(--ink);
   --sidebar-primary: var(--jm-action);
   --sidebar-primary-foreground: var(--primary-foreground);
-  --sidebar-accent: #edf3ff;
+  --sidebar-accent: color-mix(in srgb, var(--brand-navy) 6%, white);
   --sidebar-accent-foreground: var(--jm-action);
   --sidebar-border: var(--border);
   --sidebar-ring: var(--jm-action);
@@ -170,9 +179,9 @@
   --card-foreground: var(--foreground);
   --popover: #232933;
   --popover-foreground: var(--foreground);
-  --jm-action: #9abbff;
+  --jm-action: var(--brand-cyan);
   --primary: var(--jm-action);
-  --primary-foreground: #0b1b39;
+  --primary-foreground: var(--brand-navy);
   --secondary: var(--surface-2);
   --secondary-foreground: var(--foreground);
   --muted: var(--surface-2);
@@ -187,13 +196,13 @@
   --chart-1: var(--jm-action);
   --chart-2: #86d7dc;
   --chart-3: #bac4df;
-  --chart-4: #7698e0;
+  --chart-4: #779b9f;
   --chart-5: #d6e8fa;
   --sidebar: var(--surface-1);
   --sidebar-foreground: var(--foreground);
   --sidebar-primary: var(--jm-action);
   --sidebar-primary-foreground: var(--primary-foreground);
-  --sidebar-accent: #25334a;
+  --sidebar-accent: color-mix(in srgb, var(--brand-cyan) 8%, var(--surface-1));
   --sidebar-accent-foreground: var(--ink);
   --sidebar-border: var(--border);
   --sidebar-ring: var(--jm-action);
@@ -217,11 +226,16 @@
   }
 
   h1, h2, h3, h4, h5, h6 {
-    font-family: var(--font-heading);
-    font-weight: 700;
-    letter-spacing: -0.01em;
+    font-family: var(--font-body);
+    font-weight: 600;
+    letter-spacing: -0.025em;
+    text-wrap: balance;
     line-height: 1.2;
   }
+
+  h1, h2 { font-family:var(--font-heading); font-weight:500; }
+  p { text-wrap:pretty; }
+  button, a { touch-action:manipulation; }
 
   /* Interface: pesos mínimos legíveis, sem depender de traços finos. */
   label,
@@ -321,7 +335,7 @@
 .word-doc h2 {
   font-size: 17.33px; /* 13pt */
   font-weight: 700;
-  color: #1E3A8A;
+  color: #000038;
   margin: 18px 0 8px;
 }
 .word-doc h3 {
@@ -346,17 +360,17 @@
 }
 .word-doc strong { font-weight: 700; }
 .word-doc em { font-style: italic; }
-.word-doc a { color: #1E3A8A; text-decoration: underline; }
+.word-doc a { color: #000038; text-decoration: underline; }
 
 /* ────────── Escala tipográfica semântica ──────────
  * Use estas classes em vez de escolher tamanhos ad-hoc por tela.
  * Nenhuma delas desce abaixo de 12px. */
 @utility text-page-title {
   font-family: var(--font-heading);
-  font-size: clamp(1.5rem, 2.2vw, 1.875rem);
+  font-size: clamp(1.75rem, 2.45vw, 2.25rem);
   line-height: 1.18;
-  font-weight: 600;
-  letter-spacing: -0.035em;
+  font-weight: 500;
+  letter-spacing: -0.025em;
 }
 
 @utility text-section-title {
@@ -391,7 +405,7 @@
 }
 
 @utility text-kpi {
-  font-family: var(--font-heading);
+  font-family: var(--font-body);
   font-size: 1.75rem;
   line-height: 1.15;
   font-weight: 600;
@@ -477,12 +491,12 @@
   .jm-tab > svg { width: 20px; height: 20px; }
 }
 
-/* Painel diário. A cor de interação é separada das cores fixas da marca. */
+/* Painel diário */
 
 
 .jm-day :is(h1,h2,.jm-row-title) { color:var(--ink); }
 .jm-tabs .jm-tab:is([aria-current=page],[aria-expanded=true]) { color: var(--jm-action); }
-.jm-day h2 { font: 600 1.0625rem/1.35 var(--font-heading); letter-spacing:-.025em; }
+.jm-day h2 { font: 500 1.25rem/1.3 var(--font-heading); letter-spacing:-.025em; }
 .jm-stats {
   display:grid;
   grid-template-columns:repeat(4, minmax(0,1fr));
@@ -547,7 +561,7 @@
 .jm-surface { box-shadow:none; overflow-wrap:anywhere; }
 .jm-workspace .jm-surface > :is(div,form) > .jm-surface { border-radius:4px; }
 .jm-workspace :is(label, .jm-surface label) { font-size:.84rem; font-weight:550; line-height:1.4; }
-.jm-workspace :is(input:not([type=radio],[type=checkbox]),textarea,select,[role=combobox]) {
+.jm-workspace :where(input:not([type=radio],[type=checkbox]),textarea,select,[role=combobox]) {
   min-width:0; max-width:100%; font-size:.9rem; box-shadow:none;
 }
 .jm-workspace :is(select,[role=combobox]) { text-overflow:ellipsis; }
@@ -614,7 +628,7 @@ table[data-view=records] td a:hover { text-decoration:underline; }
   table[data-view=records] td[colspan] { display:block; }
 }
 @media (width < 48rem) {
-  .jm-workspace input:not([type=radio],[type=checkbox]), .jm-workspace :is(textarea,select,[role=combobox]) { font-size:16px; }
+
   .jm-workspace .jm-button:not(.rounded-full), [role=dialog] .jm-button { min-height:42px; }
   .jm-tools { width:100%; }
   .jm-tools > .jm-button { flex:auto; }
@@ -643,3 +657,67 @@ table[data-view=records] td a:hover { text-decoration:underline; }
 .jm-reading code { overflow-wrap:anywhere; }
 .jm-public :is(h2,h3) { text-wrap:balance; }
 .jm-public section a.jm-button, .jm-public section button.jm-button { height:auto; min-height:44px; max-width:100%; white-space:normal; }
+
+/* Hierarquia editorial compartilhada com o site da B2B. */
+.jm-public, .jm-reading { line-height:1.65; }
+.jm-public header > div { min-height:72px; }
+.jm-public h2, .jm-reading h2, .jm-login h1 { font-family:var(--font-heading); font-weight:500; letter-spacing:-.025em; }
+.jm-public h3 { font-family:var(--font-heading); font-weight:500; font-size:1.35rem; line-height:1.25; }
+.jm-public .jm-button, .jm-login .jm-button[type=submit] { min-height:46px; font-size:1rem; }
+.jm-public section[id] { scroll-margin-top:90px; }
+.jm-workspace h1, .jm-workspace h1 > button { font-family:var(--font-heading); font-weight:500; letter-spacing:-.025em; }
+.jm-workspace .jm-card-title, .jm-workspace .jm-kpi, .jm-shell nav { font-family:var(--font-body); }
+@media screen and (min-width:1101px) {
+  .jm-reading :is(article,section) > p:not(.uppercase), .jm-public section article p {
+    text-align:justify; text-align-last:start; hyphens:auto; hyphenate-limit-chars:8 4 4; line-height:1.6;
+  }
+}
+@media (max-width:374px) {
+  .jm-public header > div { gap:4px; padding-inline:10px; }
+  .jm-public header .jm-button { padding-inline:8px; }
+}
+/* O campo e o envio precisam caber simultaneamente, inclusive em painéis. */
+.jm-composer {
+  display:grid; grid-template-columns:minmax(0,1fr) 44px;
+  width:100%; max-width:100%; min-width:0;
+}
+.jm-team-message { grid-template-columns:auto minmax(0,1fr) 44px; }
+.jm-composer > button { width:44px; height:44px; min-width:44px; padding:0; }
+.jm-composer textarea, .jm-workspace .jm-composer textarea {
+  font-size:max(16px,1rem); line-height:1.45; width:100%; min-width:0;
+  height:66px; padding-block:6px; min-height:44px; max-height:110px; overflow-y:auto;
+  resize:none; overflow-wrap:anywhere; scroll-margin-block:8px;
+}
+.jm-legal-chat .jm-composer textarea:focus-visible { outline:none; }
+.jm-legal-chat { grid-template-rows:minmax(0,1fr); }
+.jm-reply-region { min-width:0; max-height:70%; overflow-y:auto; }
+@media (pointer:coarse), (max-width:1023px) {
+  .jm-workspace :is(input,textarea,select,[role=combobox]), [role=dialog] :is(input,textarea,select) {
+    font-size:max(16px,1rem);
+  }
+  .jm-reply-region { padding:10px; }
+  .jm-composer { gap:8px; }
+}
+[data-jm-keyboard] {
+  position:fixed; top:var(--jm-visible-top); bottom:auto; height:var(--jm-visible-height);
+  max-height:var(--jm-visible-height); padding-bottom:4px;
+}
+.jm-shell[data-jm-keyboard] { inset-inline:0; }
+.jm-shell[data-jm-keyboard] > div > header,
+.jm-shell[data-jm-keyboard] .jm-tabs,
+[data-jm-keyboard] .jm-suggestions,
+[data-jm-keyboard] :is(.jm-assistant,.jm-team-page,.jm-case-chat) > :first-child,
+.jm-chat-sheet[data-jm-keyboard] > div.border-b { display:none; }
+[data-jm-keyboard] .jm-workspace { padding:0; height:100%; }
+[data-jm-keyboard] :is(.jm-case-chat,.jm-assistant,.jm-chat-panel,.jm-team-page) {
+  height:100%; margin:0 auto; min-height:0;
+}
+.jm-chat-sheet[data-jm-keyboard] > header { padding-block:4px; }
+.jm-chat-sheet[data-jm-keyboard] > header > div:last-child { display:none; }
+[data-jm-keyboard] .jm-reply-region { padding:6px 10px; max-height:60%; }
+[data-jm-keyboard] .jm-reply-region > div > .jm-composer { position:sticky; bottom:0; }
+[data-jm-keyboard] .jm-composer textarea { height:60px; }
+[data-jm-keyboard=small] .jm-legal-chat > div > div > div.shrink-0:not(.jm-reply-region) { display:none; }
+[data-jm-keyboard=small] .jm-reply-region { max-height:80%; }
+[data-jm-keyboard=small] .jm-composer textarea { height:46px; }
+.jm-chat-dock[data-jm-keyboard] > div { max-height:100%; }

@@ -20,17 +20,17 @@ export interface PitchItem {
 export const PITCH = {
   brand: {
     name: "JurisMind AI",
-    tagline: "Cada caso, um agente de IA que trabalha para você",
+    tagline: "Tecnologia da B2B Consulting para o trabalho jurídico",
     company: "B2B Consulting",
     site: "https://jurismind.b2bconsulting.com.br/",
     contact: "contato@b2bconsulting.com.br",
   },
 
   hero: {
-    eyebrow: "Cada caso, um agente de IA que trabalha para você",
-    title: "Transforme cada caso em um agente de IA que trabalha para você.",
+    eyebrow: "B2B Consulting / Tecnologia",
+    title: "Análise documental para o trabalho jurídico.",
     subtitle:
-      "O JurisMind conhece os autos e o histórico, consulta andamentos, executa tarefas e produz peças, planilhas e apresentações para apoiar o advogado do início à entrega.",
+      "O JurisMind AI reúne autos, prazos e tarefas por caso. O advogado pode consultar os documentos com apoio de IA e conferir as fontes antes de usar a resposta.",
     highlight: "Um agente com o contexto do caso. O advogado sempre no controle.",
   },
 
@@ -267,9 +267,9 @@ export const PITCH = {
   },
 
   cta: {
-    title: "Leve o JurisMind para um caso real do seu escritório.",
+    title: "Acesso ao JurisMind AI",
     subtitle:
-      "Com acesso autorizado, organize um caso, inclua os documentos e conduza o trabalho com um agente de IA dedicado.",
+      "A B2B Consulting está validando a plataforma com escritórios convidados. Se você já tem acesso, entre com o e-mail do seu escritório.",
     button: "Entrar no JurisMind",
     note: "Acesso exclusivo por convite.",
     authenticatedTitle: "Continue seu trabalho no JurisMind.",
@@ -278,7 +278,7 @@ export const PITCH = {
 
   footer: {
     about:
-      "A inteligência operacional de cada caso, construída sobre os documentos do escritório.",
+      "Organização e análise de documentos para escritórios de advocacia.",
     company: "Uma solução B2B Consulting.",
   },
 } as const;

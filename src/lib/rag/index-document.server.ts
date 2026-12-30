@@ -123,8 +123,7 @@ export async function indexDocumentCore(params: IndexDocumentParams): Promise<In
   // (carimbo, logotipo ou digitalização de fundo sobre texto legível). Esses
   // runs são reiniciados de forma limpa para que o texto seja lido primeiro.
   const legacyAutomaticOcrResume = Boolean(
-    !params.forceVision &&
-      params.resumeProgress &&
+    params.resumeProgress &&
       params.resumeProgress.native_detection_version !== NATIVE_DETECTION_VERSION,
   );
 
@@ -543,7 +542,7 @@ export async function indexDocumentCore(params: IndexDocumentParams): Promise<In
       // do arquivo completo (segunda via nativa). Como as partes são mantidas
       // abaixo do teto de memória, isso elimina falsos OCR causados por Range.
       const unverifiedNative = nativeCandidates().filter((page) => !nativeVerifiedSet.has(page));
-      if (!incomplete && !params.forceVision && unverifiedNative.length > 0) {
+      if (!incomplete && unverifiedNative.length > 0) {
         if (effectiveSize > 0 && effectiveSize <= OCR_MAX_FILE_BYTES) {
           fullPdfBytes = await downloadFullPdf();
 
@@ -648,11 +647,7 @@ export async function indexDocumentCore(params: IndexDocumentParams): Promise<In
         // Texto primeiro: a leitura de imagens (OCR) é a etapa mais lenta e não
         // pode travar a fila nem o documento. Ela só roda quando o usuário
         // pede explicitamente, e apenas nas páginas sem texto próprio.
-        const targetOcr = params.forceVision
-          ? imagePages.length > 0
-            ? imagePages
-            : Array.from({ length: pageCount }, (_, i) => i + 1)
-          : [];
+        const targetOcr = params.forceVision ? imagePages : [];
         if (!params.forceVision) {
           pendingImagePages = imagePages;
           // Catálogo rápido dessas páginas, depois do texto e antes de fechar o
@@ -811,6 +806,7 @@ export async function indexDocumentCore(params: IndexDocumentParams): Promise<In
           .trim();
     }
 
+    let totalIndexed = textChunks + visionChunks;
     if (!incomplete) {
       const run = resumeState.run_id!;
       const verified = await supabase.from("document_chunks")
@@ -818,6 +814,7 @@ export async function indexDocumentCore(params: IndexDocumentParams): Promise<In
         .eq("document_id", documentId).eq("metadata->>index_run_id", run);
       if (verified.error) throw verified.error;
       if (!verified.count) throw new Error("Nenhum conteúdo indexável encontrado no documento.");
+      totalIndexed = verified.count;
       // Não remover o índice anterior se o trabalho foi cancelado ou perdeu a reserva.
       await report("finalizing",{percent:98});
       const removed = await supabase.from("document_chunks").delete()
@@ -854,7 +851,7 @@ export async function indexDocumentCore(params: IndexDocumentParams): Promise<In
     return {
       ok: true,
       format,
-      chunks: textChunks + visionChunks,
+      chunks: totalIndexed,
       text_chunks: textChunks,
       vision_chunks: visionChunks,
       vision_pages: ocrPagesRun,

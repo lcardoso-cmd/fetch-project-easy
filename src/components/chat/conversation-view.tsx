@@ -1,3 +1,4 @@
+import { useChatViewport } from "@/hooks/use-chat-viewport";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -113,6 +114,7 @@ export function ConversationView({
   const [mentionIndex, setMentionIndex] = useState(0);
   const fileRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  useChatViewport(textareaRef);
   const endRef = useRef<HTMLDivElement>(null);
 
   const mentionCandidates = useMemo(() => {
@@ -285,7 +287,7 @@ export function ConversationView({
   }
 
   return (
-    <div className="flex h-full min-h-[360px] flex-col rounded-xl border bg-card">
+    <div className="jm-conversation flex h-full min-h-0 flex-col rounded-xl border bg-card">
       {(title || subtitle) && (
         <div className="border-b px-4 py-3">
           {title && <div className="text-sm font-semibold text-foreground">{title}</div>}
@@ -366,7 +368,7 @@ export function ConversationView({
         </div>
       )}
 
-      <div className="relative flex items-end gap-2 border-t p-3">
+      <div className="jm-composer jm-team-message relative shrink-0 items-end gap-2 border-t p-3">
         <Button
           type="button"
           variant="ghost"
@@ -384,7 +386,7 @@ export function ConversationView({
           className="hidden"
           onChange={(e) => handleAttach(e.target.files)}
         />
-        <div className="relative flex-1">
+        <div className="relative min-w-0 flex-1">
           {mentionQuery !== null && mentionCandidates.length > 0 && (
             <div className="absolute bottom-full left-0 z-20 mb-1 w-64 overflow-hidden rounded-md border bg-popover shadow-lg">
               <div className="px-3 py-1.5 text-2xs uppercase tracking-wider text-muted-foreground">
@@ -444,7 +446,7 @@ export function ConversationView({
                   return;
                 }
               }
-              if (e.key === "Enter" && !e.shiftKey) {
+              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
                 e.preventDefault();
                 handleSend();
               }

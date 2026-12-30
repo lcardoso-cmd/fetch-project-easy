@@ -1,3 +1,4 @@
+import { withIndexStatus } from "./documents/usable";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireOrg, requireOrgPermission } from "@/lib/org-middleware";
@@ -74,14 +75,14 @@ export const listDocuments = createServerFn({ method: "GET" })
     const { data: docs, error } = await context.supabase
       .from("documents")
       .select(
-        "id, filename, file_type, file_size, processing_status, created_at, parent_document_id, split_group_id, part_index, part_count, page_offset, page_count, is_split_root, folder_id, relative_path",
+        "id, filename, file_type, file_size, processing_status, created_at, parent_document_id, split_group_id, part_index, part_count, page_offset, page_count, is_split_root, folder_id, relative_path, document_chunks(count)",
       )
       .eq("case_id", data.case_id)
       .eq("organization_id", context.organizationId)
       // Documentos do caso seguem a ordem de envio (partes 1, 2, 3...).
       .order("created_at", { ascending: true });
     if (error) throw error;
-    return docs ?? [];
+    return (docs ?? []).map(withIndexStatus);
   });
 
 export const listAllDocuments = createServerFn({ method: "GET" })
@@ -89,11 +90,11 @@ export const listAllDocuments = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const { data, error } = await context.supabase
       .from("documents")
-      .select("id, filename, file_type, file_size, processing_status, created_at, case_id, storage_path, parent_document_id, split_group_id, part_index, part_count, page_offset, page_count, is_split_root, folder_id, relative_path")
+      .select("id, filename, file_type, file_size, processing_status, created_at, case_id, storage_path, parent_document_id, split_group_id, part_index, part_count, page_offset, page_count, is_split_root, folder_id, relative_path, document_chunks(count)")
       .eq("organization_id", context.organizationId)
       .order("created_at", { ascending: false });
     if (error) throw error;
-    return data ?? [];
+    return (data ?? []).map(withIndexStatus);
   });
 
 /**

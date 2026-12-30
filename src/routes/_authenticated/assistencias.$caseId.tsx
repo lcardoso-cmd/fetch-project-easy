@@ -270,8 +270,8 @@ function CaseWorkspacePage() {
                 </h2>
                 <p className="mt-1 text-sm text-muted-foreground">
                   {readyDocIds.length > 0
-                    ? `${readyDocIds.length} ${readyDocIds.length === 1 ? "documento" : "documentos"} deste caso já podem ser consultados, com as fontes citadas na resposta.`
-                    : "Envie documentos ao caso para que as respostas venham com as fontes citadas."}
+                    ? `${readyDocIds.length} ${readyDocIds.length === 1 ? "documento disponível" : "documentos disponíveis"} para consulta com citação das fontes.`
+                    : docs.length ? "Confira a leitura na aba Documentos. Ainda não há trechos disponíveis para consulta." : "Envie documentos ao caso para que as respostas venham com as fontes citadas."}
                 </p>
               </div>
             </div>

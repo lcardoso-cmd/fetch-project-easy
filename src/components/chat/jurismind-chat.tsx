@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useChatViewport } from "@/hooks/use-chat-viewport";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Link } from "@tanstack/react-router";
 import ReactMarkdown from "react-markdown";
@@ -104,7 +105,7 @@ import {
   TableCard,
 } from "@/components/chat/artifact-cards";
 import { toast } from "sonner";
-import { isDocUsable } from "@/lib/documents/usable";
+import { isDocUsable, isReading } from "@/lib/documents/usable";
 import { SourcesBlock } from "@/components/chat/sources-block";
 
 
@@ -613,6 +614,7 @@ export function JurisMindChat({
   const fileRef = useRef<HTMLInputElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  useChatViewport(inputRef);
   const micButtonRef = useRef<HTMLButtonElement>(null);
   const micErrorRef = useRef<HTMLDivElement>(null);
   const [srStatus, setSrStatus] = useState<string>("");
@@ -689,7 +691,7 @@ export function JurisMindChat({
         setSelectedMicId(null);
         try {
           localStorage.removeItem(MIC_STORAGE_KEY);
-        } catch {}
+        } catch { /* A preferência local é opcional. */ }
       }
     } catch {
       // silencioso — sem permissão ainda
@@ -715,7 +717,7 @@ export function JurisMindChat({
     try {
       if (deviceId) localStorage.setItem(MIC_STORAGE_KEY, deviceId);
       else localStorage.removeItem(MIC_STORAGE_KEY);
-    } catch {}
+    } catch { /* A escolha permanece ativa nesta sessão. */ }
     setMicPickerOpen(false);
     const label = deviceId
       ? mics.find((d) => d.deviceId === deviceId)?.label || "dispositivo selecionado"
@@ -806,17 +808,17 @@ export function JurisMindChat({
     }
     try {
       processorRef.current?.disconnect();
-    } catch {}
+    } catch { /* O nó pode já estar desconectado. */ }
     processorRef.current = null;
     try {
       activeSegCtrlRef.current?.abort();
-    } catch {}
+    } catch { /* O segmento pode já estar encerrado. */ }
     activeSegCtrlRef.current = null;
     pcmChunksRef.current = [];
     setSegmentInFlight(false);
     try {
       analyserRef.current?.disconnect();
-    } catch {}
+    } catch { /* O analisador pode já estar desconectado. */ }
     analyserRef.current = null;
     if (audioCtxRef.current && audioCtxRef.current.state !== "closed") {
       audioCtxRef.current.close().catch(() => {});
@@ -976,7 +978,7 @@ export function JurisMindChat({
     // Segmentos sequenciais: aborta o anterior se ainda não terminou.
     try {
       activeSegCtrlRef.current?.abort();
-    } catch {}
+    } catch { /* O segmento anterior pode já estar encerrado. */ }
     const ctrl = new AbortController();
     activeSegCtrlRef.current = ctrl;
     setSegmentInFlight(true);
@@ -1105,7 +1107,7 @@ export function JurisMindChat({
         ) {
           try {
             localStorage.removeItem(MIC_STORAGE_KEY);
-          } catch {}
+          } catch { /* O microfone padrão será usado mesmo sem armazenamento local. */ }
           setSelectedMicId(null);
           toast.message(
             "Microfone selecionado indisponível — usando o padrão.",
@@ -1243,7 +1245,7 @@ export function JurisMindChat({
     // Desconecta o processor para congelar o buffer PCM.
     try {
       processorRef.current?.disconnect();
-    } catch {}
+    } catch { /* O nó pode já estar desconectado. */ }
     processorRef.current = null;
 
     // Flush final com timeout (não bloqueia UI por muito tempo).
@@ -1255,7 +1257,7 @@ export function JurisMindChat({
 
     try {
       recorderRef.current?.stop();
-    } catch {}
+    } catch { /* A gravação pode já ter terminado. */ }
     // cleanupAudioMonitor fecha o AudioContext e libera o mic.
     cleanupAudioMonitor();
 
@@ -1277,10 +1279,9 @@ export function JurisMindChat({
         if (recorderRef.current && recorderRef.current.state !== "inactive") {
           recorderRef.current.stop();
         }
-      } catch {}
+      } catch { /* A limpeza do microfone continua se a gravação já terminou. */ }
       cleanupAudioMonitor();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const formatRecordingTime = (ms: number) => {
@@ -1290,7 +1291,7 @@ export function JurisMindChat({
 
 
 
-  const readFilesAsImages = async (files: File[]) => {
+  const readFilesAsImages = useCallback(async (files: File[]) => {
     const list: string[] = [];
     for (const f of files.slice(0, 6 - images.length)) {
       if (!f.type.startsWith("image/")) continue;
@@ -1307,8 +1308,8 @@ export function JurisMindChat({
         }),
       );
     }
-    if (list.length) setImages((prev) => [...prev, ...list]);
-  };
+    if (list.length) setImages((prev) => [...prev, ...list].slice(0, 6));
+  }, [images.length]);
 
   const onPickImages = (files: FileList | null) => {
     if (!files) return;
@@ -1326,7 +1327,7 @@ export function JurisMindChat({
   const pendingDocs = useMemo(
     () =>
       documents.filter(
-        (d) => d.processing_status === "pending" || d.processing_status === "processing",
+        (d) => isReading(d.processing_status),
       ).length,
     [documents],
   );
@@ -1626,7 +1627,7 @@ export function JurisMindChat({
       el.removeEventListener("drop", onDrop);
       el.removeEventListener("dragover", prevent);
     };
-  }, [images.length]);
+  }, [readFilesAsImages]);
 
   const sidebarInner = (
     <div className="flex min-h-0 flex-1 flex-col bg-surface-1">
@@ -1824,7 +1825,7 @@ export function JurisMindChat({
     <div
       ref={chatRef}
       className={cn(
-        "grid h-full min-h-0 grid-cols-1 overflow-hidden bg-background lg:transition-[grid-template-columns] lg:duration-200",
+        "jm-legal-chat grid h-full min-h-0 grid-cols-1 overflow-hidden bg-background lg:transition-[grid-template-columns] lg:duration-200",
         contextOpen ? "lg:grid-cols-[21rem_minmax(0,1fr)]" : "lg:grid-cols-[0_minmax(0,1fr)]",
       )}
     >
@@ -1841,7 +1842,7 @@ export function JurisMindChat({
             <div className="flex items-start gap-2 border-b bg-amber-50 px-4 py-2 text-xs text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
               <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
               <span>
-                {pendingDocs} documento(s) ainda sendo indexado(s) — as respostas
+                Leitura em andamento em {pendingDocs} {pendingDocs === 1 ? "documento" : "documentos"}. As respostas
                 podem ficar incompletas até o processamento concluir.
               </span>
             </div>
@@ -1863,8 +1864,8 @@ export function JurisMindChat({
               <p className="truncate text-sm font-semibold sm:text-base">JurisMind AI</p>
               <p className="truncate text-2xs text-muted-foreground sm:text-xs">
                 {selectedDocIds.size > 0
-                  ? `${selectedDocIds.size} de ${readyDocs.length} doc(s) selecionado(s)`
-                  : `${readyDocs.length} doc(s) no caso`}
+                  ? `${selectedDocIds.size} de ${readyDocs.length} ${selectedDocIds.size === 1 ? "selecionado" : "selecionados"}`
+                  : `${readyDocs.length} ${readyDocs.length === 1 ? "documento" : "documentos"} no caso`}
               </p>
             </div>
             <Sheet>
@@ -1927,7 +1928,7 @@ export function JurisMindChat({
                       <p className="text-xs font-semibold uppercase text-muted-foreground">Contexto da análise</p>
                       <h2 className="mt-2 font-heading text-xl font-semibold text-foreground">Pronto para trabalhar neste caso</h2>
                       <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-                        O JurisMind usará {selectedDocIds.size} documento(s) selecionado(s) de <span className="font-medium text-foreground">{caseInfo.title}</span>. Você pode revisar a seleção na barra lateral antes de pedir uma análise ou uma peça.
+                        O JurisMind consultará {selectedDocIds.size === 1 ? "o documento selecionado" : `os ${selectedDocIds.size} documentos selecionados`} em <span className="font-medium text-foreground">{caseInfo.title}</span>.
                       </p>
                     </div>
                   </div>
@@ -2091,11 +2092,11 @@ export function JurisMindChat({
           />
 
 
-          <div className="shrink-0 border-t bg-card px-4 py-4 sm:px-6 lg:px-10">
+          <div className="jm-reply-region shrink-0 border-t bg-card px-4 py-4 sm:px-6 lg:px-10">
             <div className="mx-auto max-w-3xl">
 
             {!historyLoading && messages.length === 0 && (
-              <div className="mb-3">
+              <div className="jm-suggestions mb-3">
                 <p className="mb-2 text-2xs font-medium uppercase tracking-wide text-muted-foreground">
                   Sugestões
                 </p>
@@ -2436,18 +2437,18 @@ export function JurisMindChat({
                 Enter envia · Shift+Enter quebra
               </div>
             </div>
-            <div className="flex items-end gap-2 rounded-lg border bg-background p-2 shadow-sm focus-within:ring-2 focus-within:ring-ring">
+            <div className="jm-composer items-end gap-2 rounded-md border bg-background p-2 focus-within:ring-2 focus-within:ring-ring">
               <Textarea
                 ref={inputRef}
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter" && !e.shiftKey) {
+                  if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
                     e.preventDefault();
                     void send();
                   }
                 }}
-                placeholder="Pergunte, peça peça jurídica, planilha, apresentação ou PDF…"
+                aria-label="Pergunta sobre o caso" placeholder="Pergunte sobre o caso ou peça uma minuta…"
                 rows={2}
                 className="min-h-[64px] flex-1 resize-none border-0 bg-transparent shadow-none focus-visible:ring-0"
                 disabled={busy}
@@ -2467,6 +2468,7 @@ export function JurisMindChat({
                   onClick={() => void send()}
                   disabled={!input.trim() && images.length === 0}
                   size="icon"
+                  aria-label="Enviar pergunta"
                   className="h-11 w-11 shrink-0"
                 >
                   <Send className="h-4 w-4" />

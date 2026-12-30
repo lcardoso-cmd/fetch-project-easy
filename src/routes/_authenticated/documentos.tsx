@@ -54,15 +54,17 @@ const STATUS_LABEL: Record<string, string> = {
 
 const STATUS_FILTERS = [
   { value: "all", label: "Todos os status" },
+  { value: "partial", label: "Leitura parcial" },
   { value: "processing", label: "Processando" },
   { value: "ready", label: "Pronto para consulta" },
   { value: "error", label: "Falha no processamento" },
   { value: "empty", label: "Sem conteúdo" },
 ] as const;
 
-function statusGroup(raw: string): "processing" | "ready" | "error" | "empty" {
+function statusGroup(raw: string): "processing" | "ready" | "error" | "empty" | "partial" {
+  if (raw.startsWith("partial")) return "partial";
   if (raw === "ready") return "ready";
-  if (raw === "error" || raw === "failed") return "error";
+  if (raw.startsWith("error") || raw === "failed") return "error";
   if (raw === "empty" || raw === "no_content" || raw === "cancelled") return "empty";
   return "processing";
 }
@@ -209,7 +211,7 @@ function LibraryPage() {
                       variant={group === "error" ? "destructive" : "secondary"}
                       className="text-xs"
                     >
-                      {STATUS_LABEL[d.processing_status] ?? "Processando"}
+                      {group === "partial" ? "Leitura parcial" : group === "error" ? "Falha na leitura" : STATUS_LABEL[d.processing_status] ?? "Processando"}
                     </Badge>
                     <span>{formatType(d.file_type, d.filename)}</span>
                     <span aria-hidden>·</span>
