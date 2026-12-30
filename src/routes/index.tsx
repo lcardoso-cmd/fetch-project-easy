@@ -274,7 +274,7 @@ function LandingPage() {
             <a href="https://www.b2bconsulting.com.br/tecnologia" className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[.14em] text-[var(--jm-action)] hover:underline underline-offset-4">{PITCH.hero.eyebrow}</a>
             <h1 className="mt-5 max-w-xl text-balance text-[clamp(2.35rem,4.4vw,4.25rem)] font-heading font-normal leading-[1.09] tracking-[-.025em] text-[var(--ink)]">{PITCH.hero.title}</h1>
             <p className="mt-5 max-w-xl text-[18px] leading-relaxed text-muted-foreground">{PITCH.hero.subtitle}</p>
-            <p className="mt-4 text-sm font-medium text-[var(--ink)]">Em desenvolvimento e validação · Acesso por convite</p>
+            <p className="mt-4 text-sm font-medium text-[var(--ink)]">Acesso por convite do escritório</p>
             <div className="mt-7 flex flex-wrap items-center gap-3">
               {user ? <OpenDashboardButton /> : <TrialSignupButton />}
               <LearnMoreButton className="border-border bg-card text-foreground hover:bg-muted" />

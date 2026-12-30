@@ -11,39 +11,9 @@ import {
   Minimize2,
   Presentation,
 } from "lucide-react";
-import { toast } from "sonner";
 import { RichTextEditor } from "@/components/chat/rich-text-editor";
-import { supabase } from "@/integrations/supabase/client";
+import { downloadBlob } from "@/lib/download-artifact";
 import { cn } from "@/lib/utils";
-
-async function downloadBlob(url: string, body: unknown, filename: string) {
-  const headers: Record<string, string> = { "Content-Type": "application/json" };
-  try {
-    const { data } = await supabase.auth.getSession();
-    const token = data.session?.access_token;
-    if (token) headers.Authorization = `Bearer ${token}`;
-  } catch {
-    // segue sem branding
-  }
-  const res = await fetch(url, {
-    method: "POST",
-    headers,
-    body: JSON.stringify(body),
-  });
-  if (!res.ok) {
-    toast.error(`Falha ao gerar arquivo (${res.status})`);
-    return;
-  }
-  const blob = await res.blob();
-  const objUrl = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = objUrl;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  URL.revokeObjectURL(objUrl);
-}
 
 function textToHtml(text: string) {
   return text
@@ -229,7 +199,7 @@ function EditorCard({
             </Button>
           </div>
           <div className={full ? "min-h-0 flex-1 overflow-auto" : ""}>
-            <RichTextEditor html={html} onChange={setHtml} minHeight={full ? 600 : 360} />
+            <RichTextEditor html={html} onChange={setHtml} changeDelayMs={0} minHeight={full ? 600 : 360} />
           </div>
           <div className="mt-2 flex flex-wrap justify-end gap-2">
             {full && (

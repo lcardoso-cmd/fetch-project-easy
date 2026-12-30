@@ -1,11 +1,11 @@
-import { createFileRoute, useSearch } from "@tanstack/react-router";
+import { createFileRoute, Link, useSearch } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Puzzle, HardDrive, CheckCircle2, Loader2, Mail } from "lucide-react";
+import { FileSearch, HardDrive, CheckCircle2, Loader2, Mail } from "lucide-react";
 import { toast } from "sonner";
 import { getGoogleAuthUrl, getGoogleConnection, disconnectGoogle } from "@/lib/google.functions";
 import {
@@ -36,11 +36,11 @@ function IntegrationsPage() {
   const getOUrl = useServerFn(getOutlookAuthUrl);
   const disconnectO = useServerFn(disconnectOutlook);
 
-  const { data: connection, isLoading } = useQuery({
+  const { data: connection, isLoading,isError:googleError } = useQuery({
     queryKey: ["google-connection"],
     queryFn: () => getConn(),
   });
-  const { data: outlookConnection, isLoading: isLoadingO } = useQuery({
+  const { data: outlookConnection, isLoading: isLoadingO,isError:outlookError } = useQuery({
     queryKey: ["outlook-connection"],
     queryFn: () => getOConn(),
   });
@@ -103,7 +103,7 @@ function IntegrationsPage() {
       <div className="grid gap-4 md:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle className="font-heading flex items-center gap-2">
+            <CardTitle className="font-heading flex flex-wrap items-center gap-2">
               <HardDrive className="h-5 w-5" /> Google Drive & Calendar
               {connection && (
                 <Badge variant="secondary" className="ml-auto gap-1">
@@ -116,7 +116,7 @@ function IntegrationsPage() {
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
-            {isLoading ? (
+            {googleError ? <p role="alert">Não foi possível consultar a conexão Google.</p> : isLoading ? (
               <div className="text-sm text-muted-foreground flex items-center gap-2">
                 <Loader2 className="h-4 w-4 animate-spin" /> Carregando…
               </div>
@@ -148,7 +148,7 @@ function IntegrationsPage() {
         </Card>
         <Card>
           <CardHeader>
-            <CardTitle className="font-heading flex items-center gap-2">
+            <CardTitle className="font-heading flex flex-wrap items-center gap-2">
               <Mail className="h-5 w-5" /> Outlook (Microsoft) Calendar
               {outlookConnection && (
                 <Badge variant="secondary" className="ml-auto gap-1">
@@ -161,7 +161,7 @@ function IntegrationsPage() {
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
-            {isLoadingO ? (
+            {outlookError ? <p role="alert">Não foi possível consultar a conexão Outlook.</p> : isLoadingO ? (
               <div className="text-sm text-muted-foreground flex items-center gap-2">
                 <Loader2 className="h-4 w-4 animate-spin" /> Carregando…
               </div>
@@ -197,14 +197,16 @@ function IntegrationsPage() {
         </Card>
         <Card>
           <CardHeader>
-            <CardTitle className="font-heading flex items-center gap-2">
-              <Puzzle className="h-5 w-5" /> Outras integrações
+            <CardTitle className="font-heading flex flex-wrap items-center gap-2">
+              <FileSearch className="h-5 w-5" /> Publicações processuais
             </CardTitle>
             <CardDescription>
-              Gamma.app, monitoramento processual e mais — em breve.
+              Cadastre termos de pesquisa e consulte o histórico de captura de publicações.
             </CardDescription>
           </CardHeader>
-          <CardContent />
+          <CardContent>
+            <Button asChild variant="outline"><Link to="/publicacoes">Consultar publicações</Link></Button>
+          </CardContent>
         </Card>
       </div>
     </div>

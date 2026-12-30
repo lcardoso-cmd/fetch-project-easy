@@ -66,7 +66,8 @@ export const Route = createFileRoute("/api/tools/petition")({
             ? htmlToDocxChildren(html)
             : plainTextToDocxChildren(String(conteudo));
 
-          const headerLabel = /proposta/i.test(titulo) ? "Proposta comercial" : "Petição";
+          const headerLabel = /parecer/i.test(titulo) ? "Parecer" : /proposta/i.test(titulo)
+            ? "Proposta comercial" : /peti|inicial|contesta/i.test(titulo) ? "Petição" : "Documento";
 
           const userId = await resolveUserId(request.headers.get("authorization"));
           const branding = userId ? await brandingModule.loadBrandingForUser(userId) : null;

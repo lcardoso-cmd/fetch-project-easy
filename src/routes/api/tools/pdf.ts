@@ -81,7 +81,7 @@ export const Route = createFileRoute("/api/tools/pdf")({
           ]);
           const source = (html ?? conteudo ?? "") as string;
           const blocks = contentToBlocks(source);
-          const headerLabel = /proposta/i.test(titulo)
+          const headerLabel = /parecer/i.test(titulo) ? "Parecer" : /proposta/i.test(titulo)
             ? "Proposta comercial"
             : /peti|inicial|contesta/i.test(titulo)
               ? "Petição"

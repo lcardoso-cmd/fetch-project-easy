@@ -1,7 +1,12 @@
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
-import ReactMarkdown from "react-markdown";
+import { CitedAnswer } from "@/components/chat/cited-answer";
+import { SourcesBlock } from "@/components/chat/sources-block";
+import type { CitationLike } from "@/components/chat/source-viewer-dialog";
+import { markdownToHtml } from "@/lib/markdown-to-html";
+import { sanitizeProposalHtml } from "@/lib/sanitize-html";
+import { downloadBlob } from "@/lib/download-artifact";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -40,16 +45,20 @@ type PieceType = (typeof PIECE_TYPES)[number]["value"];
  * Gerador de peças jurídicas. Quando `fixedCaseId` é informado (workspace do
  * caso), o usuário não precisa selecionar o caso novamente.
  */
-export function PieceGenerator({
-  fixedCaseId,
-  fixedCaseTitle,
-}: {
-  fixedCaseId?: string;
-  fixedCaseTitle?: string;
-}) {
+type PieceProps = { fixedCaseId?: string; fixedCaseTitle?: string; technical?: boolean };
+
+export function PieceGenerator(props: PieceProps) {
+  return <PieceForm key={props.fixedCaseId ?? "choose"} {...props} />;
+}
+
+function PieceForm({ fixedCaseId, fixedCaseTitle, technical }: PieceProps) {
   const list = useServerFn(getCases);
   const draft = useServerFn(draftLegalPiece);
-  const { data: cases } = useQuery({
+  const {
+    data: cases,
+    isError,
+    isLoading,
+  } = useQuery({
     queryKey: ["cases"],
     queryFn: () => list(),
     enabled: !fixedCaseId,
@@ -61,12 +70,15 @@ export function PieceGenerator({
   const [instructions, setInstructions] = useState("");
   const [loading, setLoading] = useState(false);
   const [output, setOutput] = useState("");
+  const [sources, setSources] = useState<CitationLike[]>([]);
+  const [editing, setEditing] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [caseTitle, setCaseTitle] = useState(fixedCaseTitle ?? "");
 
   const caseOptions = useMemo(() => cases ?? [], [cases]);
 
   const { dialog: unsavedDialog } = useUnsavedChangesGuard({
-    when: !loading && (output.trim().length > 0 || instructions.trim().length > 0),
+    when: loading || output.trim().length > 0 || instructions.trim().length > 0,
   });
 
   const submit = async (e: React.FormEvent) => {
@@ -75,13 +87,18 @@ export function PieceGenerator({
       toast.error("Selecione um caso");
       return;
     }
+    if (loading || editing || output) return;
     setLoading(true);
-    setOutput("");
     try {
       const r = await draft({
-        data: { case_id: caseId, piece_type: pieceType, instructions },
+        data: {
+          case_id: caseId,
+          piece_type: technical ? "parecer-tecnico" : pieceType,
+          instructions,
+        },
       });
       setOutput(r.content);
+      setSources(r.citations ?? []);
       setCaseTitle(r.case_title);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Falha ao gerar");
@@ -90,18 +107,52 @@ export function PieceGenerator({
     }
   };
 
-  const download = () => {
-    const blob = new Blob([output], { type: "text/markdown" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${pieceType}-${(caseTitle || "documento").replace(/\s+/g, "-").toLowerCase()}.md`;
-    a.click();
-    URL.revokeObjectURL(url);
+  const title = technical
+    ? "Parecer Técnico"
+    : PIECE_TYPES.find((p) => p.value === pieceType)!.label;
+  const started = editing || Boolean(output);
+  const locked = loading || started;
+  const download = async (type: "pdf" | "docx" | "md") => {
+    if (exporting || !output.trim()) return;
+    const file =
+      title + " - " + (caseTitle || "minuta").replace(/[^a-zA-ZÀ-ÿ0-9 _-]/g, "").slice(0, 90);
+    if (type === "md") {
+      const url = URL.createObjectURL(new Blob([output], { type: "text/markdown;charset=utf-8" }));
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = file + ".md";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+      return;
+    }
+    setExporting(true);
+    try {
+      const html = sanitizeProposalHtml(markdownToHtml(output));
+      await downloadBlob(
+        type === "pdf" ? "/api/tools/pdf" : "/api/tools/petition",
+        { titulo: title, html },
+        file + "." + type,
+      );
+    } finally {
+      setExporting(false);
+    }
+  };
+  const clear = () => {
+    if (
+      output.trim() &&
+      !window.confirm(
+        "Descartar esta minuta e começar outra? Baixe o arquivo antes se quiser guardá-lo.",
+      )
+    )
+      return;
+    setOutput("");
+    setSources([]);
+    setEditing(false);
+    setInstructions("");
   };
 
   return (
-    <div className="grid gap-6 xl:grid-cols-[360px_minmax(0,1fr)]">
+    <div className="grid grid-cols-1 gap-6 xl:grid-cols-[320px_minmax(0,1fr)]">
       <Card>
         <CardHeader>
           <CardTitle className="font-heading flex items-center gap-2 text-base">
@@ -116,8 +167,12 @@ export function PieceGenerator({
             {!fixedCaseId && (
               <div className="space-y-1.5">
                 <Label className="text-sm">Caso</Label>
-                <Select value={selectedCaseId} onValueChange={setSelectedCaseId}>
-                  <SelectTrigger>
+                {isError && <p role="alert">Não foi possível consultar os casos.</p>}
+                {!isError && !isLoading && caseOptions.length === 0 && (
+                  <p>Crie um caso antes de redigir.</p>
+                )}
+                <Select disabled={locked} value={selectedCaseId} onValueChange={setSelectedCaseId}>
+                  <SelectTrigger className="w-full min-w-0 max-w-full [&>span]:truncate">
                     <SelectValue placeholder="Selecione um caso" />
                   </SelectTrigger>
                   <SelectContent>
@@ -130,82 +185,153 @@ export function PieceGenerator({
                 </Select>
               </div>
             )}
-            <div className="space-y-1.5">
-              <Label className="text-sm">Tipo de documento</Label>
-              <Select value={pieceType} onValueChange={(v) => setPieceType(v as PieceType)}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {PIECE_TYPES.map((p) => (
-                    <SelectItem key={p.value} value={p.value}>
-                      {p.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+            {!technical && (
+              <div className="space-y-1.5">
+                <Label className="text-sm">Tipo de documento</Label>
+                <Select
+                  disabled={locked}
+                  value={pieceType}
+                  onValueChange={(v) => setPieceType(v as PieceType)}
+                >
+                  <SelectTrigger className="w-full min-w-0 max-w-full [&>span]:truncate">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {PIECE_TYPES.map((p) => (
+                      <SelectItem key={p.value} value={p.value}>
+                        {p.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
             <div className="space-y-1.5">
               <Label className="text-sm">Instruções específicas (opcional)</Label>
               <Textarea
                 rows={5}
+                disabled={locked}
+                maxLength={3000}
                 className="text-sm"
                 value={instructions}
                 onChange={(e) => setInstructions(e.target.value)}
                 placeholder="Ex.: enfatizar a tese de prescrição; citar os contratos anexados..."
               />
             </div>
-            <Button type="submit" disabled={loading} className="w-full">
-              {loading ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Gerando...
-                </>
-              ) : (
-                "Gerar documento"
-              )}
-            </Button>
+            {started ? (
+              <Button
+                className="w-full"
+                type="button"
+                variant="outline"
+                disabled={exporting}
+                onClick={clear}
+              >
+                Nova minuta
+              </Button>
+            ) : (
+              <>
+                <Button type="submit" disabled={loading || !caseId} className="w-full">
+                  {loading ? (
+                    <>
+                      <Loader2 className="size-4 animate-spin" /> Redigindo…
+                    </>
+                  ) : (
+                    "Gerar com os autos"
+                  )}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={loading || !caseId}
+                  className="w-full"
+                  onClick={() => {
+                    setCaseTitle(
+                      fixedCaseTitle ?? caseOptions.find((c) => c.id === caseId)?.title ?? "",
+                    );
+                    setEditing(true);
+                  }}
+                >
+                  Redigir manualmente
+                </Button>
+              </>
+            )}
           </form>
         </CardContent>
       </Card>
-
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between">
-          <CardTitle className="font-heading text-base">Documento gerado</CardTitle>
-          {output && (
-            <div className="flex gap-2">
+      <Card className="min-w-0">
+        <CardHeader>
+          <CardTitle className="font-heading text-xl">{title}</CardTitle>
+          {started && (
+            <CardDescription className="break-words">
+              {caseTitle} · Revise e baixe a minuta antes de sair.
+            </CardDescription>
+          )}
+          {started && (
+            <div className="flex flex-wrap gap-2 pt-2">
               <Button
                 size="sm"
                 variant="outline"
-                onClick={() => {
-                  navigator.clipboard.writeText(output);
-                  toast.success("Copiado");
+                disabled={editing && !output.trim()}
+                onClick={() => setEditing(!editing)}
+              >
+                {editing ? "Visualizar" : "Editar"}
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                aria-label="Copiar texto"
+                disabled={!output.trim()}
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(output);
+                    toast.success("Texto copiado");
+                  } catch {
+                    toast.error("Não foi possível copiar o texto.");
+                  }
                 }}
               >
-                <Copy className="h-4 w-4" />
+                <Copy className="size-4" />
               </Button>
-              <Button size="sm" variant="outline" onClick={download}>
-                <Download className="h-4 w-4" />
-              </Button>
+              {(["md", "pdf", "docx"] as const).map((type) => (
+                <Button
+                  size="sm"
+                  key={type}
+                  variant={type === "docx" ? "default" : "outline"}
+                  disabled={!output.trim() || exporting}
+                  aria-label={"Baixar " + type.toUpperCase()}
+                  onClick={() => void download(type)}
+                >
+                  <Download className="size-4" />
+                  {type === "docx" ? "Word" : type.toUpperCase()}
+                </Button>
+              ))}
             </div>
           )}
         </CardHeader>
-        <CardContent>
+        <CardContent className="min-w-0 space-y-4">
           {loading ? (
-            <div className="flex items-center justify-center py-16 text-sm text-muted-foreground">
-              <Loader2 className="mr-2 h-5 w-5 animate-spin" /> Redigindo com base nos documentos do
-              caso...
-            </div>
+            <p role="status" className="text-muted-foreground">
+              Consultando os documentos do caso…
+            </p>
+          ) : editing ? (
+            <Textarea
+              className="min-h-[48dvh] w-full text-base leading-relaxed"
+              aria-label="Texto da minuta"
+              value={output}
+              placeholder="Redija o documento. Use ## para títulos e **texto** para negrito."
+              onChange={(e) => setOutput(e.target.value)}
+            />
           ) : output ? (
-            <div className="prose prose-sm dark:prose-invert max-w-none">
-              <ReactMarkdown>{output}</ReactMarkdown>
+            <div className="prose prose-sm dark:prose-invert max-w-none [overflow-wrap:anywhere] [&_table]:block [&_table]:overflow-auto">
+              <CitedAnswer text={output} citations={sources} />
             </div>
           ) : (
             <p className="text-sm text-muted-foreground">
-              Escolha o tipo de documento e gere a minuta. Os arquivos já processados do caso são
-              usados como contexto.
+              Selecione o caso para iniciar. Você poderá conferir as fontes, editar o texto e baixar
+              em Word ou PDF.
             </p>
           )}
+          {sources.length > 0 && <SourcesBlock citations={sources} answer={output} />}
         </CardContent>
       </Card>
       {unsavedDialog}

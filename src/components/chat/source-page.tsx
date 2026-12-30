@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Loader2, ZoomIn, ZoomOut } from "lucide-react";
+import { Loader2, ZoomIn, ZoomOut, RotateCcw } from "lucide-react";
 
 // Renderiza explicitamente a página da parte. Um leitor de PDF embarcado pode
 // ignorar o fragmento #page e deixar o advogado na primeira folha.
@@ -7,6 +7,27 @@ export function SourcePage({ url, page }: { url: string; page: number }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [zoom, setZoom] = useState(1);
+  function rotate() {
+    const node = canvas.current;
+    const ctx = node?.getContext("2d");
+    if (!node || !ctx) return;
+    const copy = document.createElement("canvas");
+    copy.width = node.width;
+    copy.height = node.height;
+    const temp = copy.getContext("2d");
+    if (!temp) return;
+    temp.drawImage(node, 0, 0);
+    node.width = copy.height;
+    node.height = copy.width;
+    ctx.save();
+    ctx.translate(0, node.height);
+    ctx.rotate(-Math.PI / 2);
+    ctx.drawImage(copy, 0, 0);
+    ctx.restore();
+    copy.width = copy.height = 0;
+    setZoom(1);
+    node.parentElement?.scrollTo(0, 0);
+  }
   useEffect(() => {
     let alive = true;
     let stop: (() => void) | undefined;
@@ -75,6 +96,14 @@ export function SourcePage({ url, page }: { url: string; page: number }) {
       )}
       {status === "ready" && (
         <div className="absolute right-2 top-2 flex overflow-hidden rounded-md border bg-card shadow-sm">
+          <button
+            type="button"
+            aria-label="Girar página à esquerda"
+            className="grid size-11 place-items-center"
+            onClick={rotate}
+          >
+            <RotateCcw size={18} />
+          </button>
           <button
             type="button"
             className="grid size-11 place-items-center disabled:opacity-40"

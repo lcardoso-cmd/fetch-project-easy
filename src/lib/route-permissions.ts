@@ -34,6 +34,8 @@ export const ROUTE_RULES: readonly RouteRule[] = [
   { prefix: "/integrations", permission: "integrations.view" },
   { prefix: "/contratar-b2b/solicitar", permission: "services.request" },
   { prefix: "/contratar-b2b", permission: "services.view" },
+  { prefix: "/pecas", permission: "ai.use" },
+  { prefix: "/assistencias/nova", permission: "cases.create" },
   { prefix: "/assistente", permission: "ai.use" },
   { prefix: "/comercial", permission: "crm.view" },
   { prefix: "/propostas", permission: "proposals.use" },

@@ -88,6 +88,7 @@ export async function ocrPdfPages(opts: {
   batchSize?: number;
   /** Em manutenção com orçamento limitado, preservar falhas para nova conferência. */
   allowEscalation?: boolean;
+  extendedTimeout?: boolean;
   deadlineAt?: number;
   /** Persiste cada lote antes de o próximo começar. */
   onBatch?: (outcome: Omit<OcrBatchOutcome, "incomplete">) => void | Promise<void>;
@@ -119,7 +120,9 @@ export async function ocrPdfPages(opts: {
     let pagesToEscalate: number[] = [];
     try {
       const slice = await slicePdf(source, batch);
-      const text = await visionExtractPdfSlice(slice, opts.filename, batch);
+      const text = opts.extendedTimeout && batch.length===1 ?
+        await visionExtractPdfSlice(slice, opts.filename, batch, {extendedTimeout:true}) :
+        await visionExtractPdfSlice(slice, opts.filename, batch);
       const parsed = parsePageMarkers(text, batch);
       batchResults.push(
         ...parsed.pages.filter((result) => !parsed.invalidPages.includes(result.page)),

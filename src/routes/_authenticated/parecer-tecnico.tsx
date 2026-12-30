@@ -1,3 +1,4 @@
+import { PieceGenerator } from "@/components/generators/piece-generator";
 import { useEffect, useRef, useState } from "react";
 import { createFileRoute, redirect, Link } from "@tanstack/react-router";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -113,19 +114,21 @@ function ExpertOpinionPage() {
   }
 
   return (
-    <div className="space-y-6 max-w-4xl">
+    <div className="space-y-6">
       <PageHeader
         title={
           <span className="inline-flex items-center gap-2">
             <Microscope className="h-5 w-5 text-primary" strokeWidth={1.5} /> Parecer Técnico
           </span>
         }
-        subtitle="Solicite um parecer à B2B Consulting e acompanhe a resposta."
+        subtitle="Elabore uma minuta para revisão técnica ou acompanhe sua solicitação à B2B Consulting."
       />
 
 
 
-      <Card className="border-primary/40 bg-primary/5">
+      <PieceGenerator technical />
+
+      <Card>
         <CardHeader>
           <CardTitle className="text-lg flex items-center gap-2">
             <Briefcase className="h-5 w-5 text-primary" />
@@ -243,30 +246,6 @@ function ExpertOpinionPage() {
               </div>
             </>
           )}
-        </CardContent>
-      </Card>
-
-
-
-
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-lg">Em construção</CardTitle>
-          <CardDescription>
-            O editor de parecer técnico usará o mesmo motor unificado de documentos
-            (mesmo DOCX/PDF, margens, fontes e cabeçalho do escritório) já disponível em
-            Peças Jurídicas e Proposta Comercial.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="text-sm text-muted-foreground">
-          <p>
-            Enquanto isso, você pode criar rascunhos em{" "}
-            <Link to="/pecas" className="text-primary underline">
-              Peças Jurídicas
-            </Link>{" "}
-            e exportar com o mesmo padrão.
-          </p>
         </CardContent>
       </Card>
 

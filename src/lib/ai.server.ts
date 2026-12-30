@@ -608,6 +608,7 @@ export interface VisionOcrOptions {
    * somente quando a saída primária falha na validação estrutural.
    */
   quality?: "primary" | "escalated";
+  extendedTimeout?: boolean;
 }
 
 function ocrModel(quality: NonNullable<VisionOcrOptions["quality"]>): string {
@@ -667,7 +668,7 @@ export async function visionExtractPdfSlice(
     // Worker serverless repetindo o mesmo lote na mesma execução.
     maxRetries: 0,
     maxTokens: 16_384,
-    latencyTimeoutMs: quality === "primary" ? 25_000 : 30_000,
+    latencyTimeoutMs: options.extendedTimeout && pages.length===1 ? 65_000 : quality === "primary" ? 25_000 : 30_000,
   });
   return r.content ?? "";
 }

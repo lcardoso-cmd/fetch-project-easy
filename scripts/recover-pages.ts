@@ -1,7 +1,7 @@
 // Operação de manutenção no servidor. Não expõe rota, chaves ou conteúdo.
 // Só acrescenta fontes ausentes de um lote previamente conferido e terminado.
 import { createHash } from "node:crypto";
-import { PDFDocument } from "pdf-lib";
+import { PDFDocument, degrees } from "pdf-lib";
 import { openPdfBytes } from "../src/lib/rag/pdf-range.server";
 import { structuredChunk } from "../src/lib/rag/chunking";
 import { ocrPdfPages } from "../src/lib/rag/ocr.server";
@@ -22,6 +22,7 @@ export async function recoverPages(opts: {
   progress: Record<string, unknown>;
   missing: number[];
   blanks: Set<number>;
+  turns: Map<number, number>;
   authorize: () => Promise<void>;
   budget: { calls: number; end: number; batchSize: number };
 }) {
@@ -82,8 +83,19 @@ export async function recoverPages(opts: {
   if (images.length && budget.calls > 0) {
     const pages = images.slice(0, budget.calls * budget.batchSize);
     budget.calls -= Math.ceil(pages.length / budget.batchSize);
+    // A correção de orientação existe somente no recorte enviado à leitura.
+    // O hash, o carimbo original e o objeto guardado permanecem inalterados.
+    let rotated = false;
+    for (const local of pages) {
+      const turn = opts.turns.get(start + local);
+      if (!turn) continue;
+      const page = raw.getPage(local - 1);
+      page.setRotation(degrees((page.getRotation().angle + turn) % 360));
+      rotated = true;
+    }
     const out = await ocrPdfPages({
-      bytes,
+      bytes: rotated ? await raw.save() : bytes,
+      extendedTimeout: rotated,
       filename: "recorte.pdf",
       pages,
       batchSize: budget.batchSize,
@@ -129,6 +141,7 @@ export async function recoverPages(opts: {
       folio_source: "pdf_stamp",
       index_run_id: run,
       recovered: true,
+      ocr_rotation: opts.turns.get(c.page_start!) ?? 0,
     },
   }));
   await opts.authorize();

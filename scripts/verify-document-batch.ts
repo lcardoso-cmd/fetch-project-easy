@@ -13,7 +13,7 @@ import { contentHash } from "../src/lib/rag/chunking";
 import { verifiedFolio } from "../src/lib/rag/provenance";
 import { EMBEDDING_MODEL } from "../src/lib/rag/index-document.server";
 
-const [caseId, runId, mode, questionsJson = "[]"] = process.argv.slice(2);
+const [caseId, runId, mode, questionsJson = "[]", rotationsJson = "{}"] = process.argv.slice(2);
 function check(ok: unknown, message: string): asserts ok {
   if (!ok) throw new Error(message);
 }
@@ -181,6 +181,14 @@ async function main() {
     };
     const queue = batches.filter((b) => b.missing.length > 0);
     const blanks = new Set(blankList);
+    const turns = new Map<number, number>();
+    for (const [position, angle] of Object.entries(JSON.parse(rotationsJson))) {
+      check(
+        gaps.has(Number(position)) && typeof angle === "number" && [90, 180, 270].includes(angle),
+        "Rotação fora das páginas pendentes",
+      );
+      turns.set(Number(position), angle as number);
+    }
     const worker = async () => {
       while (queue.length && Date.now() < budget.end) {
         const b = queue.shift()!;
@@ -199,6 +207,7 @@ async function main() {
             progress: b.progress,
             missing: b.missing,
             blanks,
+            turns,
             authorize,
             budget,
           }),
