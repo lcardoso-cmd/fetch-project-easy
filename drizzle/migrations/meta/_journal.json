@@ -43,6 +43,13 @@
       "when": 1798599900169,
       "tag": "0005_apply_pending_asaas_and_office_access",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798600580195,
+      "tag": "0006_allow_organization_cascade_cleanup",
+      "breakpoints": true
     }
   ]
 }
