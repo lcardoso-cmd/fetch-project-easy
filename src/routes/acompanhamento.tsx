@@ -16,15 +16,18 @@ function PublicUpdate() {
   const [status, statusSet] = useState("Verificando acesso…");
   useEffect(() => {
     let active = true;
+    let generation=0;
     const load = () => {
+      const attempt=++generation;
       const token = window.location.hash.slice(1);
       readUpdate({ data: { token } })
         .then((r) => {
-          if (active && r.until > Date.now()) set(r);
+          if(!active||attempt!==generation)return;
+          if (r.until > Date.now()) set(r);
           else if (active) set(null);
         })
         .catch(() => {
-          if (active) {
+          if (active && attempt===generation) {
             set(null);
             statusSet(
               "Acesso expirado, revogado ou inválido. Solicite uma atualização ao escritório.",
@@ -33,10 +36,21 @@ function PublicUpdate() {
         });
     };
     load();
-    const timer = setInterval(load, 60000);
+    const reset=()=>{set(null);statusSet("Verificando acesso…");load()};
+    const hide=()=>{generation++;set(null)};
+    const toggle=()=>document.hidden?hide():reset();
+    window.addEventListener("hashchange",reset);
+    window.addEventListener("pageshow",reset);
+    window.addEventListener("pagehide",hide);
+    document.addEventListener("visibilitychange",toggle);
+    const timer = setInterval(()=>{if(!document.hidden)load()}, 15000);
     return () => {
       active = false;
       clearInterval(timer);
+      window.removeEventListener("hashchange",reset);
+      window.removeEventListener("pageshow",reset);
+      window.removeEventListener("pagehide",hide);
+      document.removeEventListener("visibilitychange",toggle);
     };
   }, []);
   return (

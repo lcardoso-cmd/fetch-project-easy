@@ -108,18 +108,27 @@ export async function shares(root: string) {
     }),
   );
 }
+// Downloaded objects can still be served from a storage cache after DELETE.
+// Authorize against the case's active index on every read, including cached downloads.
+async function listed(root:string, id:string){
+ const name=id+".json";
+ const {data,error}=await storage().list(root+"/shares",{limit:100,search:name});
+ if(error||!data)throw Error("Não foi possível verificar a autorização.");
+ return data.some(file=>file.name===name);
+}
 export async function revoke(root: string, id: string) {
   const meta = await read<{ id: string }>(root + "/shares/" + id + ".json");
   if (meta.id !== id) throw Error("Acesso indisponível.");
-  const { error } = await storage().remove([linkFile(id)]);
-  if (error) throw Error("Erro ao revogar o acesso.");
-  const removed = await storage().remove([root + "/shares/" + id + ".json"]);
-  if (removed.error) throw Error("Acesso removido. Atualize a listagem.");
+  const removed=await storage().remove([root+"/shares/"+id+".json"]);
+  if(removed.error||await listed(root,id)) throw Error("Não foi possível confirmar a revogação.");
+  const {error}=await storage().remove([linkFile(id)]);
+  if(error)throw Error("Acesso bloqueado. Falha ao remover a cópia do comunicado.");
 }
 export async function openPortal(token: string) {
   const invalid = "Link expirado, revogado ou inválido.";
   try {
-    const share = await read<Share>(linkFile(await handle(token)));
+    const id=await handle(token);
+    const share = await read<Share>(linkFile(id));
     if (!(share.until > Date.now())) throw Error(invalid);
     const { data } = await supabaseAdmin
       .from("cases")
@@ -133,6 +142,7 @@ export async function openPortal(token: string) {
       _user_id: share.by,
     });
     if (check.error || !check.data) throw Error(invalid);
+    if(!(await listed(base(share.org,share.caseId),id)) || share.until<=Date.now())throw Error(invalid);
     return { message: share.message, at: share.at, until: share.until };
   } catch {
     throw Error(invalid);

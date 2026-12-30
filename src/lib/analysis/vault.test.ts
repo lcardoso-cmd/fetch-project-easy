@@ -48,6 +48,15 @@ vi.mock("@/integrations/supabase/client.server", () => ({
 import { issue, base, commitBook, latest, openPortal, revoke, shares, erase } from "./vault.server";
 import { access, agentMemory } from "./service.server";
 describe("Acesso ao quadro e portal", () => {
+ it("recusa cópia em cache após remoção do índice de autorizações",async()=>{
+  const r=await issue("org","cache","user","controle","Comunicado",1);
+  const root=base("org","cache"),[m]=await shares(root);
+  const key="access/"+m.id+".json",stale=files.get(key)!;
+  expect((await openPortal(r.token)).message).toBe("Comunicado");
+  await revoke(root,m.id);
+  files.set(key,stale);
+  try{await expect(openPortal(r.token)).rejects.toThrow(/revogado/)}finally{files.delete(key)}
+ });
   it("nega caso sem visibilidade e escrita sem permissão", async () => {
     const q = {
       select: () => q,
