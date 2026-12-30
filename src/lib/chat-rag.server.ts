@@ -142,6 +142,7 @@ export async function prepareRagRun(opts: {
       "id, title, case_number, jurisdiction, case_type, matter_kind, client_name, description, summary, status, parties, represented_party, updated_at",
     )
     .eq("id", data.case_id)
+    .eq("organization_id", organizationId)
     .maybeSingle();
 
   if (!caseRow) {
@@ -152,6 +153,7 @@ export async function prepareRagRun(opts: {
     .from("documents")
     .select("id, filename, processing_status, updated_at")
     .eq("case_id", data.case_id)
+    .eq("organization_id", organizationId)
     .order("created_at", { ascending: false });
 
   const selectedSet =
@@ -240,6 +242,8 @@ export async function prepareRagRun(opts: {
   const { data: docs } = await supabase
     .from("documents")
     .select("id, filename, split_group_id, part_index, part_count, page_offset")
+    .eq("case_id", data.case_id)
+    .eq("organization_id", organizationId)
     .in("id", docIds.length ? docIds : ["00000000-0000-0000-0000-000000000000"]);
   interface DocMeta {
     id: string;

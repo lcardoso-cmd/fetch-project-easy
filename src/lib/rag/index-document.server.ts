@@ -33,7 +33,7 @@ const OCR_PAGE_LIMIT = 60;
 const IMAGE_CATALOG_PAGE_LIMIT = 40;
 /** Fatia de tempo máxima gasta com o catálogo em uma execução. */
 const IMAGE_CATALOG_TIME_BUDGET_MS = 15_000;
-const NATIVE_DETECTION_VERSION = "native-v3";
+const NATIVE_DETECTION_VERSION = "native-v4";
 
 
 export interface IndexResumeProgress {
@@ -465,6 +465,7 @@ export async function indexDocumentCore(params: IndexDocumentParams): Promise<In
         pdf = await step("parse", () => openPdfBytes(bytes.slice()));
       }
 
+      effectiveSize = pdf.sourceSize ?? effectiveSize;
       pageCount = pdf.numPages;
       const weakPageSet = new Set<number>(activeResume?.weak_pages ?? []);
       const weakPages = () => [...weakPageSet].sort((a, b) => a - b);

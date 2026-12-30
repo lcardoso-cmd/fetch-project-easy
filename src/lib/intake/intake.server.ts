@@ -186,7 +186,7 @@ async function extractText(
 
   // PDF: leitura por faixas de bytes, só as primeiras páginas.
   const url = await signedUrlFor(admin, row.storage_path);
-  const { readRemotePdfPages, readPdfPageInfoWithRetry, openPdfBytes, RangeNotSupportedError } =
+  const { readRemotePdfPages, readPdfPageInfoWithRetry, openPdfBytes, remoteFileSize, RangeNotSupportedError } =
     await import("../rag/pdf-range.server");
 
   let read: Awaited<ReturnType<typeof readRemotePdfPages>>;
@@ -204,7 +204,7 @@ async function extractText(
   } catch (err) {
     if (err instanceof RangeNotSupportedError) {
       // Fallback só para arquivos que caibam em memória com segurança.
-      if (!canOcrFile(row.file_size)) throw new Error("ocr_file_too_large");
+      if (!canOcrFile(await remoteFileSize(url).catch(() => 0))) throw new Error("ocr_file_too_large");
       const { data: blob, error } = await admin.storage
         .from("documents")
         .download(row.storage_path);
@@ -214,7 +214,7 @@ async function extractText(
       // cópia usada na leitura nativa.
       const localPdf = await openPdfBytes(bytes.slice());
       try {
-        const pagesRead = Math.min(localPdf.numPages, INTAKE_TEXT_PAGE_LIMIT);
+        const pagesRead = Math.min(localPdf.numPages, opts.pageLimit ?? INTAKE_TEXT_PAGE_LIMIT, INTAKE_TEXT_PAGE_LIMIT);
         const pageSignals: PdfPageInfo[] = [];
         const failedPages: number[] = [];
         for (let page = 1; page <= pagesRead; page++) {
@@ -234,6 +234,7 @@ async function extractText(
         read = {
           pageTexts: pageSignals.map((page) => page.text),
           pageSignals,
+          sourceSize: bytes.byteLength,
           pageCount: localPdf.numPages,
           pagesRead,
           failedPages,
@@ -264,7 +265,7 @@ async function extractText(
   let ocrFailed: number[] = [];
 
   if (needsOcr) {
-    if (!canOcrFile(row.file_size)) throw new Error("ocr_file_too_large");
+    if (!canOcrFile(read.sourceSize ?? row.file_size)) throw new Error("ocr_file_too_large");
     await touch(admin, row.id, { status: "ocr_processing" });
     const target = (
       opts.forceOcr ? Array.from({ length: read.pagesRead }, (_, i) => i + 1) : weak

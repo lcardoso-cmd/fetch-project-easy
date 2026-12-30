@@ -81,38 +81,15 @@ export const Route = createFileRoute("/api/chat/stream")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const { authenticateRequest } = await import("@/lib/route-auth.server");
-        type Auth = Awaited<ReturnType<typeof authenticateRequest>>;
+        const { authenticateAiRequest } = await import("@/lib/route-auth.server");
+        type Auth = Awaited<ReturnType<typeof authenticateAiRequest>>;
         let auth: Auth;
         try {
-          auth = await authenticateRequest(request);
+          auth = await authenticateAiRequest(request);
         } catch (e) {
           if (e instanceof Response) return e;
           return new Response("Unauthorized", { status: 401 });
         }
-
-        // Autorização real no servidor: apenas quem tem `ai.use` na organização
-        // ativa pode consumir o JurisMind AI (ocultar o botão não é suficiente).
-        {
-          const { data: allowed, error: permError } = await (
-            auth.supabase as unknown as {
-              rpc: (
-                fn: string,
-                args: Record<string, unknown>,
-              ) => Promise<{ data: boolean | null; error: { message: string } | null }>;
-            }
-          ).rpc("has_org_permission", {
-            _organization_id: auth.organizationId,
-            _user_id: auth.userId,
-            _permission: "ai.use",
-          });
-          if (permError) return new Response(permError.message, { status: 500 });
-          if (allowed !== true) {
-            return new Response("Forbidden: permissão \"ai.use\" necessária", { status: 403 });
-          }
-        }
-
-
 
         let body: z.infer<typeof AskSchema>;
         try {
@@ -121,6 +98,11 @@ export const Route = createFileRoute("/api/chat/stream")({
           const msg = e instanceof Error ? e.message : "Payload inválido";
           return new Response(msg, { status: 400 });
         }
+
+        const scopedCase = await auth.supabase.from("cases").select("id")
+          .eq("organization_id", auth.organizationId).eq("id", body.case_id).maybeSingle();
+        if (scopedCase.error) return new Response("Falha ao validar o caso.", { status: 503 });
+        if (!scopedCase.data) return new Response("Caso não encontrado.", { status: 404 });
 
         const {
           prepareRagRun,

@@ -17,8 +17,9 @@ export interface PdfPageTextSignals {
 
 export type PdfPageReadMode = "native" | "ocr" | "blank";
 
-const STRONG_NATIVE_ALNUM_CHARS = 120;
-const STRONG_NATIVE_WORDS = 20;
+// Uma pequena imagem isolada costuma ser a marca ou o selo do tribunal.
+// Sem texto, mesmo uma imagem pequena pode ser a única prova da página.
+const DECORATION_LIMIT = 0.1;
 /**
  * Abaixo disso a camada textual é irrelevante (um número de página, um selo).
  * Só nesse caso vale gastar leitura de imagem.
@@ -27,10 +28,6 @@ const MINIMAL_NATIVE_ALNUM_CHARS = 16;
 
 export function compactAlphanumericLength(text: string): number {
   return (text.match(/[\p{L}\p{N}]/gu) ?? []).length;
-}
-
-function wordCount(text: string): number {
-  return (text.match(/[\p{L}\p{N}]+/gu) ?? []).length;
 }
 
 /**
@@ -45,16 +42,15 @@ function wordCount(text: string): number {
  */
 export function decidePdfPageReadMode(signals: PdfPageTextSignals): PdfPageReadMode {
   const alnum = compactAlphanumericLength(signals.text);
-  const words = wordCount(signals.text);
-  const strongText = alnum >= STRONG_NATIVE_ALNUM_CHARS || words >= STRONG_NATIVE_WORDS;
-
-  if (strongText) return "native";
   if (alnum >= MINIMAL_NATIVE_ALNUM_CHARS) return "native";
-
-  const hasRaster = signals.rasterImageCount > 0;
-  return hasRaster ? "ocr" : "blank";
+  const hasText = signals.text.trim().length > 0;
+  if (!signals.rasterImageCount) return hasText ? "native" : "blank";
+  const smallImages =
+    signals.maxRasterCoverage > 0 &&
+    signals.maxRasterCoverage * signals.rasterImageCount <= DECORATION_LIMIT;
+  if (hasText && smallImages) return "native";
+  return "ocr";
 }
-
 
 /** Página rasterizada que merece segunda leitura nativa antes do OCR. */
 export function needsNativeVerification(signals: PdfPageTextSignals): boolean {
