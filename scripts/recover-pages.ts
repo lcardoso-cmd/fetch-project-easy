@@ -23,7 +23,7 @@ export async function recoverPages(opts: {
   missing: number[];
   blanks: Set<number>;
   authorize: () => Promise<void>;
-  budget: { calls: number; end: number };
+  budget: { calls: number; end: number; batchSize: number };
 }) {
   const {
     org,
@@ -80,13 +80,13 @@ export async function recoverPages(opts: {
     await pdf.destroy();
   }
   if (images.length && budget.calls > 0) {
-    const pages = images.slice(0, budget.calls * 3);
-    budget.calls -= Math.ceil(pages.length / 3);
+    const pages = images.slice(0, budget.calls * budget.batchSize);
+    budget.calls -= Math.ceil(pages.length / budget.batchSize);
     const out = await ocrPdfPages({
       bytes,
       filename: "recorte.pdf",
       pages,
-      batchSize: 3,
+      batchSize: budget.batchSize,
       deadlineAt: budget.end,
       allowEscalation: false,
     });

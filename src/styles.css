@@ -120,7 +120,7 @@
 
   /* Superfícies do tema claro. */
   --surface-1: #FFFFFF;                   /* #FFFFFF */
-  --surface-2: oklch(0.961 0.007 268.5);       /* #F0F2F7 */
+  --surface-2: oklch(.94 .01 85);
   --surface-3: oklch(0.932 0.010 268.5);       /* #E7EAF2 */
   --header: #FFFFFF;                      /* cabeçalho branco no claro */
   --meta-foreground: oklch(0.545 0.026 257.8); /* metadados no claro */
@@ -131,7 +131,8 @@
   /* Tema claro compartilhado com a apresentação institucional. */
   --background: oklch(.977 .007 85);
   --foreground: oklch(.235 .047 252);
-  --ink: var(--brand-navy);
+  --ink: var(--foreground);
+  --jm-reference: oklch(.425 .058 202);
   --jm-action: var(--brand-navy);
   --card: #FFFFFF;                        /* #FFFFFF */
   --card-foreground: var(--foreground);
@@ -139,15 +140,15 @@
   --popover-foreground: var(--foreground);
   --primary: var(--brand-navy);
   --primary-foreground: #FFFFFF;
-  --secondary: oklch(0.961 0.007 268.5);       /* #F0F2F7 */
+  --secondary: oklch(.94 .01 85);
   --secondary-foreground: var(--foreground);
-  --muted: oklch(0.961 0.007 268.5);           /* #F0F2F7 */
-  --muted-foreground: oklch(0.46 0.023 255);
-  --accent: oklch(0.961 0.007 268.5);
+  --muted: oklch(.94 .01 85);
+  --muted-foreground: oklch(.45 .025 245);
+  --accent: oklch(.94 .01 85);
   --accent-foreground: var(--foreground);
   --destructive: oklch(0.52 0.21 25);
   --destructive-foreground: #FFFFFF;
-  --border: oklch(0.86 0.018 250);
+  --border: oklch(.81 .015 225);
   --input: oklch(0.79 0.022 257);
   --ring: var(--brand-navy);
   --chart-1: var(--brand-navy);
@@ -173,6 +174,7 @@
   --surface-3: #282f39;
   --foreground: #ebedf2;
   --ink: #f6f8fc;
+  --jm-reference: #8ce1e0;
   --meta-foreground: #a4aebd;
   --header: var(--surface-1);
   --card: var(--surface-2);
@@ -825,3 +827,19 @@ table[data-view=records] td a:hover { text-decoration:underline; }
 @media (prefers-reduced-motion:reduce) {
   .jm-reader-stage :is(.jm-reader-header,.jm-reading-tools) { transition:none; }
 }
+
+/* Referências na linha de leitura, também acessíveis pelo teclado. */
+.jm-footnote {
+  display:inline-flex; justify-content:center; align-items:center;
+  vertical-align:baseline; margin-inline:.08em; padding:.12em .36em;
+  min-width:1.65rem; min-height:1.55rem; border-radius:.36rem;
+  font:600 .8125rem/1.15 var(--font-sans);
+  font-variant-numeric:tabular-nums;
+  background:color-mix(in srgb,var(--jm-reference) 10%,transparent);
+  color:var(--jm-reference); cursor:pointer;
+}
+.jm-footnote:hover, .jm-footnote:focus-visible {
+  background:var(--jm-reference); color:var(--card); outline:2px solid var(--jm-reference);
+  outline-offset:2px;
+}
+@media (pointer:coarse) { .jm-footnote { min-height:1.85rem; min-width:2rem; } }

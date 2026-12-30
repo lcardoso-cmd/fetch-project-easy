@@ -25,6 +25,9 @@ export const askWithRag = createServerFn({ method: "POST" })
   .middleware([requireAiEnabled])
   .inputValidator((i: unknown) => AskSchema.parse(i))
   .handler(async ({ data, context }) => {
+    const { runWithUsageContext } = await import("./ai-usage.server");
+    return runWithUsageContext({ userId: context.userId, organizationId:context.organizationId, caseId:data.case_id,
+      threadId:data.thread_id,feature:"legal_chat" },async () => {
     const { legalChatWithTools } = await import("./legal-ai.server");
     const { prepareRagRun, persistChatTurn } = await import("./chat-rag.server");
     const { splitSources, stripInvalidRefs } = await import("./rag/citations");
@@ -48,7 +51,7 @@ export const askWithRag = createServerFn({ method: "POST" })
         .eq("organization_id", context.organizationId)
         .order("created_at", { ascending: true });
       if (historyError) throw historyError;
-      serverHistory = (historyRows ?? []).map((message) => ({
+      serverHistory = (historyRows ?? []).slice(-20).map((message) => ({
         role: message.role as "user" | "assistant",
         content: message.content,
       }));
@@ -115,6 +118,7 @@ export const askWithRag = createServerFn({ method: "POST" })
       steps: toolSteps,
       thread_id: persistedThreadId,
     };
+    });
   });
 
 export const summarizeCase = createServerFn({ method: "POST" })

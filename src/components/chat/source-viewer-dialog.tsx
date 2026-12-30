@@ -1,3 +1,4 @@
+import { SourcePage } from "./source-page";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { ExternalLink, Loader2 } from "lucide-react";
@@ -89,13 +90,14 @@ export function SourceViewerDialog({
 
   return (
     <Dialog open={!!citation} onOpenChange={onOpenChange}>
-      <DialogContent className="flex h-[85vh] w-full max-w-5xl flex-col gap-3 p-4">
+      <DialogContent className="flex h-[94dvh] w-[96vw] max-w-5xl flex-col gap-3 p-3 sm:p-5">
         <DialogHeader className="space-y-1 text-left">
-          <DialogTitle className="truncate text-base">
+          <DialogTitle className="truncate pr-10 text-base">
             {citation ? citationDocumentName(citation) : "Fonte"}
           </DialogTitle>
           <DialogDescription>
             {citation ? citationSpotLabel(citation) : null}
+            {citation?.folio && citation.page && citation.part_index ? ` · Pág. ${citation.page} do PDF original` : null}
             {citation?.part_index && citation.page_in_part
               ? ` · Página ${citation.page_in_part} do arquivo`
               : null}
@@ -113,8 +115,10 @@ export function SourceViewerDialog({
             <div className="flex h-full items-center justify-center p-6 text-center text-sm text-muted-foreground">
               {error}
             </div>
+          ) : url && citation?.page_in_part && /\.pdf$/i.test(citation.filename) ? (
+            <SourcePage key={url} url={url} page={citation.page_in_part} />
           ) : url ? (
-            <iframe src={url} title="Fonte" className="h-full w-full" />
+            <iframe sandbox="" src={url} title="Fonte" className="h-full w-full" />
           ) : (
             <div className="flex h-full items-center justify-center gap-2 text-sm text-muted-foreground">
               <Loader2 className="h-4 w-4 animate-spin" />
@@ -131,7 +135,7 @@ export function SourceViewerDialog({
             onClick={() => url && window.open(url, "_blank", "noopener,noreferrer")}
           >
             <ExternalLink className="mr-2 h-4 w-4" />
-            Abrir em nova aba
+            Abrir arquivo original
           </Button>
         </div>
       </DialogContent>

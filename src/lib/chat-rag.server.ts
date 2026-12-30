@@ -1,3 +1,4 @@
+import { pageRequests, pickRequested } from "./rag/page-request";
 import { comparisonEvidence, comparisonSubjects } from "./rag/comparison";
 import { cosine, documentQuery, rankLexical, termsForSearch } from "./rag/lexical";
 import { pageWithinFile, storeCitation, verifiedFolio } from "./rag/provenance";
@@ -99,6 +100,8 @@ export interface RagRun {
   model: string;
   documentVersion: string;
   selectedDocumentIds: string[];
+  contextBlock: string;
+  sufficiencyNote: string;
 }
 
 function fmtDateTime() {
@@ -194,6 +197,7 @@ export async function prepareRagRun(opts: {
   if (selectedSet && activeDocs.length !== selectedSet.size) {
     throw new Error("A seleção contém documentos indisponíveis. Confira a leitura e selecione novamente.");
   }
+  const requested = pageRequests(data.question);
   const tier: Tier = data.model_tier ?? "fast";
   const useAdvancedRetrieval = tier !== "fast";
   const retrievalQueries = tier === "max" ? 3 : 2;
@@ -284,6 +288,20 @@ export async function prepareRagRun(opts: {
       lists.push(ranked);
     }
   }
+  const located = await Promise.all((["folio","page"] as const).map(async kind=>{
+    const ids = requested.filter(r=>r.kind===kind).map(r=>r.number);
+    if (!ids.length || !activeDocIds.length) return [];
+    const {data:rows,error} = await supabase.from("document_chunks")
+      .select("id,document_id,chunk_index,content,source_kind,page_start,page_end,section_title,sheet_name,row_start,row_end,chunking_version,metadata")
+      .eq("organization_id",organizationId).eq("case_id",data.case_id)
+      .in("document_id",activeDocIds)
+      .in(kind==="folio" ? "metadata->>folio" : "page_start",ids)
+      .order("page_start").order("chunk_index").limit(120);
+    if (error) throw new Error("Não foi possível consultar a numeração solicitada.");
+    return (rows ?? []).map((row:Candidate)=>({...row,vector_similarity:null,fts_rank:null}));
+  }));
+  const {exact,missing,truncated} = pickRequested(requested,located.flat());
+  if (exact.length) lists.push(exact);
   const fused = rrfFuse(lists);
   const candidatesCount = fused.length;
   const evidence = diversifyByDocument(dedupeOverlapping(fused), 4);
@@ -292,6 +310,13 @@ export async function prepareRagRun(opts: {
   const byId = new Map(fused.map(row => [row.id, row]));
   const heads = anchors.map(row => byId.get(row.id) ?? row);
   let primary: Candidate[] = dedupeOverlapping([...heads, ...evidence]).slice(0, maxEvidence);
+
+  if (exact.length) {
+    // A fusão por similaridade não pode remover uma folha indicada pelo usuário.
+    const keep = new Set(exact.map(row=>row.id));
+    primary = [...exact.map(row=>byId.get(row.id) ?? row), ...primary.filter(row=>!keep.has(row.id))]
+      .slice(0, Math.max(maxEvidence, exact.length));
+  }
 
   // Contexto vizinho (chunk anterior/seguinte) das melhores evidências.
   let neighbors: Candidate[] = [];
@@ -360,7 +385,7 @@ export async function prepareRagRun(opts: {
   // Reranking com procedência; fallback determinístico registrado em log.
   let rerankerUsed = false;
   let rerankerReason: string | null = null;
-  if (useAdvancedRetrieval && primary.length + neighbors.length > 6) {
+  if (!exact.length && useAdvancedRetrieval && primary.length + neighbors.length > 6) {
     const pool = [
       ...primary.map((r) => ({ row: r, isContext: false })),
       ...neighbors.map((r) => ({ row: r, isContext: true })),
@@ -389,6 +414,10 @@ export async function prepareRagRun(opts: {
       fts_rank: p.fts_rank ?? null,
     })),
   );
+
+  if (exact.length && (sufficiency.state==="no_evidence" || missing.length || truncated)) {
+    sufficiency.state = "partial";
+  }
 
   const ordered: Array<{ row: Candidate; isContext: boolean }> = [
     ...primary.map((row) => ({ row, isContext: false })),
@@ -438,20 +467,28 @@ export async function prepareRagRun(opts: {
     ? citations
         .map(
           (c) =>
-            `[${c.ref}] (${[sourceLabel(c.document_id, c.location), c.is_context ? "contexto vizinho" : "evidência"]
+            `[${c.ref}] (${[sourceLabel(c.document_id, c.location), c.folio && c.page ? "página " + c.page + " do PDF original" : null, c.is_context ? "contexto vizinho" : "evidência"]
               .filter(Boolean)
               .join(" · ")})\n${ordered.find((o) => o.row.id === c.chunk_id)?.row.content ?? c.snippet}`,
         )
         .join("\n\n---\n\n")
     : "(Nenhum trecho relevante encontrado nos documentos indexados. Se a pergunta depender dos autos, avise o usuário e sugira selecionar/enviar mais documentos.)";
 
-  const sufficiencyNote =
+  let sufficiencyNote =
     sufficiency.state === "no_evidence"
       ? "SUFICIÊNCIA DOCUMENTAL: os trechos recuperados têm relação fraca com a pergunta. Diga isso explicitamente antes de qualquer análise e não apresente conclusão como se houvesse prova documental."
       : sufficiency.state === "partial"
         ? "SUFICIÊNCIA DOCUMENTAL: há indício documental, mas pouca corroboração. Registre essa limitação na resposta."
         : "SUFICIÊNCIA DOCUMENTAL: há corroboração em mais de um trecho.";
 
+  if (exact.length) sufficiencyNote += " Priorize as referências expressamente pedidas. A correspondência de página não comprova a tese. Ao distinguir carimbos repetidos, identifique também a página do PDF.";
+  if (missing.length) sufficiencyNote += " Sem trecho confirmado na seleção para " +
+    missing.map(r=>(r.kind==="folio" ? "fl. " : "página do PDF ")+r.number).join(", ") +
+    ". Avise o usuário. Não substitua por página próxima nem conclua que a folha inexiste.";
+  if (truncated) sufficiencyNote += " Apenas parte dos trechos solicitados está no contexto. Não afirme leitura integral.";
+  if (activeDocs.some((d:{processing_status:string})=>d.processing_status.startsWith("partial"))) {
+    sufficiencyNote += " Há arquivos com leitura parcial. A falta de um trecho recuperado não comprova ausência nos autos.";
+  }
   const retrievalLog: RetrievalLog = {
     question_chars: data.question.length,
     queries_used: queries.length + subjects.length,
@@ -904,6 +941,8 @@ INSTRUÇÕES:
       ...activeDocs.map((doc: { id: string; updated_at?: string | null }) => `${doc.id}:${doc.updated_at ?? ""}`),
     ].sort().join("|"),
     selectedDocumentIds: activeDocIds,
+    contextBlock,
+    sufficiencyNote,
   };
 }
 

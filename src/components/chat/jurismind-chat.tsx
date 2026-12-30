@@ -4,8 +4,7 @@ import { useChatViewport } from "@/hooks/use-chat-viewport";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Link } from "@tanstack/react-router";
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
+import { CitedAnswer } from "./cited-answer";
 
 import { getThreadMessages, getMessageAudioUrl } from "@/lib/threads.functions";
 import { getDocumentUrl } from "@/lib/documents.functions";
@@ -2066,7 +2065,7 @@ export function JurisMindChat({
                           </details>
                         )}
                         <div className="prose prose-sm dark:prose-invert max-w-none prose-p:my-2 prose-headings:mt-3 prose-headings:mb-2 prose-ul:my-2 prose-ol:my-2">
-                          <ReactMarkdown remarkPlugins={[remarkGfm]}>{m.content}</ReactMarkdown>
+                          <CitedAnswer text={m.content} citations={m.citations} />
                         </div>
                       </>
                     ) : (

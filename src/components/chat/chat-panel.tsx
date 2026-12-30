@@ -4,7 +4,10 @@ import { useChatViewport } from "@/hooks/use-chat-viewport";
 import { useState, useRef, useEffect } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { askWithRag } from "@/lib/chat.functions";
-import { stripMarkdown } from "@/lib/strip-markdown";
+import { CitedAnswer } from "./cited-answer";
+import { Link } from "@tanstack/react-router";
+import { createThread } from "@/lib/threads.functions";
+import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Loader2, Send, FileText, AlertCircle } from "lucide-react";
@@ -44,6 +47,9 @@ export function ChatPanel({
   pendingDocs?: number;
   readyDocs?: number;
 }) {
+  const start = useServerFn(createThread);
+  const [threadId,setThreadId] = useState<string|null>(null);
+  const qc = useQueryClient();
   const askFn = useServerFn(askWithRag);
   const [messages, setMessages] = useState<Msg[]>([]);
   const [input, setInput] = useState("");
@@ -71,11 +77,13 @@ export function ChatPanel({
     setMessages(next);
     setBusy(true);
     try {
-      const history = messages.slice(-8).map((m) => ({ role: m.role, content: m.content }));
-      const res = await askFn({ data: { case_id: caseId, question: q, history } });
+      const thread=threadId ?? (await start({data:{case_id:caseId}})).id;
+      setThreadId(thread);
+      const res = await askFn({ data: { case_id: caseId, question: q, thread_id: thread } });
+      void qc.invalidateQueries({queryKey:["ai-threads",caseId]});
       setMessages([
         ...next,
-        { role: "assistant", content: stripMarkdown(res.answer), citations: res.citations, steps: res.steps },
+        { role: "assistant", content: res.answer, citations: res.citations, steps: res.steps },
       ]);
     } catch (e) {
       setInput(q);
@@ -129,7 +137,7 @@ export function ChatPanel({
                     : "jm-answer bg-muted text-foreground"
                 }`}
               >
-                {m.content}
+                {m.role==="assistant" ? <div className="prose prose-sm max-w-none whitespace-normal dark:prose-invert"><CitedAnswer text={m.content} citations={m.citations}/></div> : m.content}
                 {m.citations && m.citations.length > 0 && (
                   <SourcesBlock citations={m.citations} answer={m.content} />
                 )}
@@ -158,10 +166,11 @@ export function ChatPanel({
       </div>
 
       <ReadingTools reader={reader} draft={!!input.trim()} busy={busy}>
-        <span className="truncate text-xs text-muted-foreground">{input.trim() ? input : "JurisMind AI"}</span>
+        {threadId ? <Link to="/assistencias/$caseId/chat" params={{caseId}} search={{thread:threadId}} className="truncate text-sm font-medium text-primary">Ver conversa</Link> : <span className="truncate text-xs text-muted-foreground">{input.trim() ? input : "JurisMind AI"}</span>}
       </ReadingTools>
       </div>
       <div className="jm-reply-region shrink-0 border-t p-3">
+        {threadId && <Link to="/assistencias/$caseId/chat" params={{caseId}} search={{thread:threadId}} className="mb-2 hidden text-sm text-primary lg:inline-block">Abrir conversa salva no caso</Link>}
         <HideKeyboard reader={reader} />
         <div className="jm-composer items-end gap-2">
           <Textarea

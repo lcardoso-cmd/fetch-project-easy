@@ -172,7 +172,13 @@ async function main() {
         blankList.every((p) => Number.isInteger(p) && p > 0 && p <= end),
       "Escopo de recuperação inválido",
     );
-    const budget = { calls: 48, end: Date.now() + 12 * 60_000 };
+    // Um lote pequeno de pendências tende a conter digitalizações densas.
+    // Isolar as páginas evita que o tempo limite invalide a transcrição vizinha.
+    const budget = {
+      calls: Math.min(48, gaps.size),
+      batchSize: gaps.size <= 18 ? 1 : 3,
+      end: Date.now() + 12 * 60_000,
+    };
     const queue = batches.filter((b) => b.missing.length > 0);
     const blanks = new Set(blankList);
     const worker = async () => {
