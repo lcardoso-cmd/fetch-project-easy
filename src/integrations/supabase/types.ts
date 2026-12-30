@@ -2954,6 +2954,34 @@ export type Database = {
           },
         ]
       }
+      office_trial_requests: {
+        Row: {
+          created_at: string
+          email: string
+          id: string
+          name: string
+          office: string | null
+          reviewed_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          email: string
+          id?: string
+          name: string
+          office?: string | null
+          reviewed_at?: string | null
+        }
+        Update: {
+          created_at?: string
+          email?: string
+          id?: string
+          name?: string
+          office?: string | null
+          reviewed_at?: string | null
+        }
+        Relationships: []
+      }
       organization_audit_log: {
         Row: {
           action: string
