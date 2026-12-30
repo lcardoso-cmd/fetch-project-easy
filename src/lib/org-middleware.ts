@@ -2,6 +2,7 @@ import { createMiddleware } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { OrgPermission } from "@/lib/org-permissions";
 import type { PlatformRole } from "@/lib/org-permissions";
+import { currentOffice, officePreferenceFromCookie } from "@/lib/office-choice";
 
 type RpcClient = {
   rpc: (
@@ -18,6 +19,7 @@ type RpcClient = {
 export async function resolveActiveOrganizationId(
   supabase: unknown,
   userId: string,
+  cookieHeader?: string | null,
 ): Promise<string> {
   const client = supabase as RpcClient;
   const { data, error } = await client
@@ -28,8 +30,10 @@ export async function resolveActiveOrganizationId(
     .order("created_at", { ascending: true })
     .order("organization_id");
   if (error) throw new Error(error.message);
-  const { currentOffice } = await import("./office-choice.server");
-  const selected = currentOffice(data ?? [], userId);
+  const selected = currentOffice(
+    data ?? [],
+    officePreferenceFromCookie(cookieHeader, userId),
+  );
   if (!selected) {
     throw new Error("NO_ORGANIZATION");
   }
@@ -42,8 +46,15 @@ export async function resolveActiveOrganizationId(
  */
 export const requireOrg = createMiddleware({ type: "function" })
   .middleware([requireSupabaseAuth])
-  .server(async ({ next, context }) => {
-    const organizationId = await resolveActiveOrganizationId(context.supabase, context.userId);
+  .server(async (options) => {
+    const { next, context } = options;
+    // O runtime entrega a Request aqui, embora o tipo público do middleware não a exponha.
+    const request = (options as typeof options & { request?: Request }).request;
+    const organizationId = await resolveActiveOrganizationId(
+      context.supabase,
+      context.userId,
+      request?.headers.get("cookie"),
+    );
     return next({ context: { organizationId } });
   });
 
