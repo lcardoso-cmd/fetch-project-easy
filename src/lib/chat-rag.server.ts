@@ -904,6 +904,8 @@ export async function persistChatTurn(opts: {
     audioDurationMs,
   } = opts;
   try {
+    // Na inclusão em lote, o PostgREST preenche colunas omitidas com null.
+    // As duas mensagens precisam de input_kind, inclusive a resposta textual.
     const { error: writeError } = await supabase.from("ai_chat_messages").insert([
       {
         thread_id: threadId,
@@ -922,6 +924,7 @@ export async function persistChatTurn(opts: {
         organization_id: organizationId,
         user_id: userId,
         role: "assistant",
+        input_kind: "text",
         content,
         tool_steps: toolSteps as unknown,
         citations: citations.map(storeCitation) as unknown,
@@ -938,8 +941,8 @@ export async function persistChatTurn(opts: {
       const title = question.replace(/\s+/g, " ").trim().slice(0, 80);
       await supabase.from("ai_chat_threads").update({ title }).eq("id", threadId);
     }
-  } catch {
-    throw new Error("Não foi possível salvar a resposta e suas fontes na conversa.");
+  } catch (error) {
+    throw new Error("Não foi possível salvar a resposta e suas fontes na conversa.", {cause: error});
   }
 }
 

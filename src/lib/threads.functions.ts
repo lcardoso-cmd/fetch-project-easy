@@ -118,7 +118,8 @@ export const getThreadMessages = createServerFn({ method: "GET" })
       )
       .eq("thread_id", data.thread_id)
       .eq("organization_id", context.organizationId)
-      .order("created_at", { ascending: true });
+      .order("created_at", { ascending: true })
+      .order("role", { ascending: false }); // mesmo timestamp do lote: user antes de assistant
     if (error) throw error;
     return (rows ?? []) as unknown as AiMessage[];
   });

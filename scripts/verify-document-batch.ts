@@ -334,6 +334,7 @@ async function main() {
 main().catch((e) => {
   // Nunca emitir documentos, trechos, dados de autenticação ou respostas do gateway no log.
   const msg = String(e?.message ?? "Falha");
-  console.error("BATCH_STOP", msg.split(":")[0].slice(0, 95));
+  const code = String(e?.cause?.code ?? "");
+  console.error("BATCH_STOP", msg.split(":")[0].slice(0, 95), /^[A-Z0-9]{5,10}$/.test(code) ? code : "");
   process.exitCode = 1;
 });
