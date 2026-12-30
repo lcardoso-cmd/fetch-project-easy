@@ -37,14 +37,15 @@ export function SourcePage({ url, page }: { url: string; page: number }) {
       const { getResolvedPDFJS } = await import("unpdf");
       const api = await getResolvedPDFJS();
       if (!alive) return;
-      const task = api.getDocument({
+      const options = {
         url: url.split("#")[0],
         disableAutoFetch: true,
         disableStream: true,
         isEvalSupported: false,
         enableXfa: false,
         rangeChunkSize: 262144,
-      });
+      };
+      const task = api.getDocument(options);
       stop = () => {
         void task.destroy().catch(() => {});
       };

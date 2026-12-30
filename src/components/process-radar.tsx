@@ -244,14 +244,15 @@ function Results({
       );
     }
   };
+  const [mode,setMode]=useState("all");
+  const existing = new Map((cases.data ?? []).map((c) => [exactCnj(c.case_number), c.id]));
   const groups = groupNotices(pages.flatMap((p) => p.items));
-  const shown = groups.filter((g) =>
+  const shown = groups.filter(g=>mode==="all"||(mode==="new"?!existing.has(g.cnj)&&g.confirmed:mode==="known"?existing.has(g.cnj):!g.confirmed)).filter((g) =>
     [g.cnj, displayCnj(g.cnj), g.latest.tribunal, g.latest.orgao, g.latest.classe]
       .join(" ")
       .toLowerCase()
       .includes(filter.trim().toLowerCase()),
   );
-  const existing = new Map((cases.data ?? []).map((c) => [exactCnj(c.case_number), c.id]));
   const last = pages.at(-1);
   const excluded = pages.reduce((s, p) => s + p.excluded, 0);
   return (
@@ -425,6 +426,18 @@ function Results({
               </div>
             )}
           </div>
+          {groups.length>0 && cases.isSuccess && <div className="flex flex-wrap items-center gap-3 text-sm">
+            <select className="max-w-full rounded-md border bg-background p-2" aria-label="Situação do cadastro" value={mode} onChange={e=>setMode(e.target.value)}>
+              <option value="all">Todos os processos ({groups.length})</option>
+              <option value="new">Novos com OAB confirmada ({groups.filter(g=>g.confirmed&&!existing.has(g.cnj)).length})</option>
+              <option value="known">Já cadastrados ({groups.filter(g=>existing.has(g.cnj)).length})</option>
+              <option value="pending">Conferir inscrição ({groups.filter(g=>!g.confirmed).length})</option>
+            </select>
+            <button className="underline min-h-11" disabled={!shown.length} onClick={async()=>{
+              try{const XLSX=await import("xlsx");const wb=XLSX.utils.book_new();
+              XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(shown.map(g=>({Processo:displayCnj(g.cnj),Tribunal:g.latest.tribunal,Órgão:g.latest.orgao,Data:g.latest.date,Publicações:g.notices.length,OAB:g.confirmed?"Confirmada":"Conferir",Cadastro:existing.has(g.cnj)?"Existente":"Novo",Origem:filePage?"Arquivo importado":"DJEN"}))),"Radar");XLSX.writeFile(wb,"Radar-OAB.xlsx")}catch{setImportError("Falha ao gerar planilha do Radar.")}
+            }}>Exportar resultados visíveis</button>
+          </div>}
           {excluded > 0 && (
             <p className="text-sm text-muted-foreground">
               {excluded} registro(s) fora do período, sem CNJ válido ou com inscrição divergente

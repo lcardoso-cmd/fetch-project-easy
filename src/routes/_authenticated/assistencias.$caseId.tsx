@@ -1,7 +1,7 @@
 import { createFileRoute, Link, Outlet, useChildMatches } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -42,7 +42,8 @@ import type { MatterKind } from "@/lib/practice-labels";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { isDocUsable } from "@/lib/documents/usable";
 
-const TABS = ["visao-geral", "documentos", "producao", "prazos", "atividade"] as const;
+const AnalysisBoard = lazy(()=>import("@/components/cases/analysis-board"));
+const TABS = ["visao-geral", "analise", "documentos", "producao", "prazos", "atividade"] as const;
 // "jurismind" permanece aceito apenas para links antigos: abre o painel lateral.
 const LEGACY_TABS = [...TABS, "jurismind"] as const;
 
@@ -331,6 +332,7 @@ function CaseWorkspacePage() {
           <TabsTrigger value="visao-geral" className="text-sm">
             Visão geral
           </TabsTrigger>
+          {canUseAi && <TabsTrigger value="analise" className="text-sm">Análise</TabsTrigger>}
           <TabsTrigger value="documentos" className="text-sm">
             Documentos
           </TabsTrigger>
@@ -469,6 +471,11 @@ function CaseWorkspacePage() {
         </TabsContent>
 
         {/* ─────────── Documentos ─────────── */}
+        <TabsContent value="analise" className="min-w-0">
+          {canUseAi ? <Suspense fallback={<p>Abrindo análise…</p>}><AnalysisBoard key={caseId} caseId={caseId} title={caseData.title}
+            signal={docs.map(d=>d.id+":"+d.processing_status+":"+d.indexed_chunks).join("|")}
+            ask={(prompt,ids)=>{setSelectedDocIds(new Set(ids));setAiThreadId(null);openAi(prompt)}}/></Suspense> : <p>Seu perfil não tem acesso à análise.</p>}
+        </TabsContent>
         <TabsContent value="documentos">
           <DocumentList
             caseId={caseId}

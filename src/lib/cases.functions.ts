@@ -144,9 +144,12 @@ export const deleteCase = createServerFn({ method: "POST" })
       .from("cases")
       .delete()
       .eq("id", data.id)
-      .eq("organization_id", context.organizationId);
+      .eq("organization_id", context.organizationId)
+      .select("id").single();
 
     if (error) throw error;
+    const vault = await import("./analysis/vault.server");
+    await vault.erase(vault.base(context.organizationId,data.id));
     return { success: true };
   });
 

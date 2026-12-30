@@ -1,0 +1,309 @@
+.ja {
+  min-width: 0;
+  max-width: 100%;
+  color: var(--foreground);
+  font-size: 15px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  scroll-margin-top: 90px;
+  --ja-ink: #075f68;
+  --ja-bg: #ecf5f3;
+}
+.dark .ja {
+  --ja-ink: #8ad6cc;
+  --ja-bg: #183033;
+}
+.ja * {
+  min-width: 0;
+}
+.ja fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.ja .ja-head,
+.ja .ja-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.ja .ja-head {
+  justify-content: space-between;
+  margin: 14px 0 22px;
+}
+.ja h2,
+.ja h3,
+.ja h4 {
+  line-height: 1.22;
+  margin: 0;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+.ja h2 {
+  font-size: clamp(23px, 3vw, 32px);
+}
+.ja h3 {
+  font-size: 21px;
+}
+.ja h4 {
+  font-size: 17px;
+}
+.ja p {
+  white-space: pre-wrap;
+  margin: 5px 0;
+}
+.ja small {
+  display: block;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  line-height: 1.5;
+  margin-bottom: 5px;
+}
+.ja button,
+.ja a,
+.ja summary {
+  cursor: pointer;
+  min-height: 43px;
+  text-align: left;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
+  gap: 6px;
+  padding: 9px 14px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--card);
+  color: var(--foreground);
+  font: inherit;
+  font-weight: 500;
+  line-height: 1.35;
+  white-space: normal;
+}
+.ja button:hover,
+.ja a:hover,
+.ja button[aria-pressed="true"] {
+  background: var(--ja-bg);
+  color: var(--ja-ink);
+}
+.ja button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.ja button.ja-main {
+  background: var(--primary);
+  color: var(--primary-foreground);
+  border-color: transparent;
+}
+.ja nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 14px;
+  margin: 10px 0 22px;
+  border-bottom: 1px solid var(--border);
+}
+.ja nav button {
+  padding: 10px 2px;
+  border: none;
+  border-radius: 0;
+  background: none;
+  border-bottom: 2px solid transparent;
+  color: var(--muted-foreground);
+}
+.ja nav button[aria-current] {
+  border-color: var(--ja-ink);
+  color: var(--ja-ink);
+  font-weight: 600;
+}
+.ja .ja-stats,
+.ja .ja-fields,
+.ja .ja-split {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.ja .ja-stats {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  overflow: hidden;
+  background: var(--border);
+}
+.ja .ja-stats > * {
+  display: block;
+  padding: 16px;
+  background: var(--card);
+  border: 0;
+  border-radius: 0;
+}
+.ja .ja-stats strong,
+.ja .ja-stats b {
+  font-size: clamp(17px, 2vw, 23px);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.ja .ja-split {
+  grid-template-columns: minmax(180px, 32%) minmax(0, 1fr);
+}
+.ja .ja-list {
+  max-height: 65vh;
+  overflow-y: auto;
+}
+.ja .ja-list button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  margin-bottom: 5px;
+}
+.ja .ja-list small {
+  margin: 4px 0 0;
+}
+.ja .ja-box,
+.ja .ja-form,
+.ja .ja-note {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--card);
+  padding: clamp(12px, 2vw, 24px);
+  margin: 8px 0;
+}
+.ja .ja-note {
+  background: var(--ja-bg);
+  border: 0;
+  border-left: 3px solid var(--ja-ink);
+  gap: 4px;
+}
+.ja .ja-note button,
+.ja .ja-box > button,
+.ja .ja-form > button {
+  justify-self: start;
+}
+.ja label {
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 500;
+}
+.ja input,
+.ja textarea,
+.ja select {
+  color: var(--foreground);
+  font: inherit;
+  font-weight: 400;
+  font-size: 16px;
+  margin: 0;
+  padding: 10px 11px;
+  max-width: 100%;
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--background);
+  min-height: 44px;
+}
+.ja .ja-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 42px;
+}
+.ja input[type="checkbox"] {
+  flex: 0 0 18px;
+  height: 18px;
+  min-height: 18px;
+  accent-color: var(--ja-ink);
+}
+.ja details {
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 8px;
+}
+.ja summary {
+  display: block;
+  position: relative;
+  background: none;
+  border: none;
+  padding: 10px 32px 10px 0;
+}
+.ja summary:after {
+  position: absolute;
+  right: 5px;
+  top: 10px;
+  content: "+";
+  font-size: 21px;
+  color: var(--ja-ink);
+}
+.ja details[open] > summary:after {
+  content: "−";
+}
+.ja summary b {
+  display: block;
+  font-size: 17px;
+}
+.ja .ja-evidence summary {
+  font-size: 14px;
+  font-weight: 400;
+}
+.ja .ja-evidence {
+  padding: 14px;
+  border-left: 2px solid var(--ja-ink);
+  background: var(--ja-bg);
+  margin: 12px 0;
+  font-size: 14px;
+}
+.ja [role="alert"],
+.ja .ja-warn {
+  color: #97460b;
+}
+.dark .ja [role="alert"],
+.dark .ja .ja-warn {
+  color: #ffcb9c;
+}
+.ja :focus-visible {
+  outline: 2px solid var(--ja-ink);
+  outline-offset: 2px;
+}
+@media (max-width: 850px) {
+  .ja .ja-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ja .ja-split,
+  .ja .ja-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ja .ja-list {
+    max-height: 200px;
+  }
+  .ja nav {
+    gap: 0 12px;
+    font-size: 14px;
+  }
+  .ja .ja-stats > * {
+    padding: 10px;
+  }
+  .ja .ja-head {
+    margin-bottom: 12px;
+  }
+  .ja .ja-box,
+  .ja .ja-form {
+    padding: 12px;
+    gap: 10px;
+  }
+  .ja .ja-form .ja-box {
+    padding: 8px;
+  }
+  .ja button,
+  .ja a {
+    padding: 9px 11px;
+    font-size: 14px;
+  }
+  .ja .ja-check {
+    padding: 6px 0;
+  }
+}
