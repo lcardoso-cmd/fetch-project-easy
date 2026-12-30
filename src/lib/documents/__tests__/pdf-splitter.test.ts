@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { PDFDocument, StandardFonts } from "pdf-lib";
 import { extractText, getDocumentProxy } from "unpdf";
-import { planSplit, partFilename, splitPdfBytes } from "../pdf-splitter.core";
+import { checkPartSizes, planSplit, partFilename, splitPdfBytes } from "../pdf-splitter.core";
 
 describe("planSplit", () => {
   it("não divide documentos curtos", () => {
@@ -112,4 +112,15 @@ describe("splitPdfBytes", () => {
     expect(texts.join(" ")).toContain("Conteudo nativo pesquisavel da pagina 1");
     expect(texts.join(" ")).toContain("Conteudo nativo pesquisavel da pagina 6");
   });
+});
+
+it("corrige partes pesadas sem perder páginas nem deslocar a numeração", async () => {
+  const sizes = [8, 9, 8, 7, 1, 1, 1, 1];
+  const ranges = planSplit(8, 4, 2);
+  const parts = await checkPartSizes(ranges, async (r) =>
+    sizes.slice(r.start, r.end).reduce((a,b) => a + b), 18);
+  expect(parts.map((p) => [p.start, p.end, p.partIndex, p.partCount])).toEqual([
+    [0, 2, 1, 3], [2, 4, 2, 3], [4, 8, 3, 3],
+  ]);
+  expect(planSplit(10, 0, 60, 19 * 1024 * 1024)).toHaveLength(2);
 });

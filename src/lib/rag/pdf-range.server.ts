@@ -6,6 +6,7 @@
  * documento e ler as primeiras páginas.
  */
 
+import { folioStampId, readFolioStamp, type Stamp } from "./pdf-folio";
 import type { PdfPageTextSignals } from "./pdf-text-quality";
 import { compactAlphanumericLength } from "./pdf-text-quality";
 
@@ -15,6 +16,7 @@ const RANGE_REQUEST_TIMEOUT_MS = 12_000;
 const STRONG_TEXT_WITHOUT_IMAGE_INSPECTION = 16;
 
 export interface PdfPageInfo extends PdfPageTextSignals {
+  folio?: number;
   page: number;
 }
 
@@ -223,23 +225,42 @@ function pdfHandle(
           );
           const text = textItems.map((item) => item.str).join(" ");
 
+          // O carimbo judicial não integra getTextContent(). Sua ausência
+          // ou falha não invalida a camada nativa nem deve gerar OCR.
+          let folio: number | undefined;
+          let stampList: Awaited<ReturnType<PdfJsPage["getOperatorList"]>> | undefined;
+          if (p.getAnnotations && p.getViewport) {
+            try {
+              const stamps = await p.getAnnotations({ intent: "display" });
+              const id = folioStampId(stamps, p.getViewport({ scale: 1 }));
+              if (id) {
+                stampList = await p.getOperatorList();
+                folio = readFolioStamp(id, stampList, ops);
+              }
+            } catch {
+              // Sem um número explícito, manter apenas a página do PDF.
+            }
+          }
+
           // Texto substancial já prova a existência da camada pesquisável. A
-          // lista gráfica só é consultada em páginas curtas/vazias.
+          // análise de cobertura raster só é necessária em páginas curtas ou vazias.
           if (compactAlphanumericLength(text) >= STRONG_TEXT_WITHOUT_IMAGE_INSPECTION) {
             return {
               page,
               text,
+              folio,
               textItemCount: textItems.length,
               rasterImageCount: 0,
               maxRasterCoverage: 0,
             };
           }
 
-          const operatorList = await p.getOperatorList();
+          const operatorList = stampList ?? await p.getOperatorList();
           const raster = rasterSignals(operatorList, ops, p.view);
           return {
             page,
             text,
+            folio,
             textItemCount: textItems.length,
             ...raster,
           };
@@ -313,12 +334,17 @@ interface PdfJsDocument {
 
 interface PdfJsPage {
   view: number[];
+  getAnnotations?(options: { intent: "display" }): Promise<Stamp[]>;
+  getViewport?(options: { scale: number }): Parameters<typeof folioStampId>[1];
   getTextContent(): Promise<{ items: Array<{ str?: string }> }>;
   getOperatorList(): Promise<{ fnArray: number[]; argsArray: unknown[][] }>;
   cleanup?: () => void;
 }
 
 interface PdfJsOps {
+  beginAnnotation?: number;
+  endAnnotation?: number;
+  showText?: number;
   save?: number;
   restore?: number;
   transform?: number;

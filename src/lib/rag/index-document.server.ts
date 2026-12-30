@@ -1,3 +1,4 @@
+import { OCR_MAX_FILE_BYTES } from "../documents/pdf-limits";
 import { partialReadingStatus } from "@/lib/documents/reading-status";
 /**
  * Indexação de um documento para consulta pela IA (RAG), executável tanto por
@@ -20,12 +21,6 @@ export const EMBEDDING_MODEL = "openai/text-embedding-3-small";
 
 /** Páginas lidas/indexadas por janela. Mantém a memória previsível. */
 const PAGE_WINDOW = 20;
-/**
- * Acima disso, OCR (que exige o arquivo em memória) não é possível.
- * O envio para a IA converte os bytes em base64, o que dobra o consumo: por
- * isso o teto fica bem abaixo do limite de memória do servidor.
- */
-const OCR_MAX_FILE_BYTES = 18 * 1024 * 1024;
 /** Formatos que não são PDF são lidos por inteiro; acima disso, recusa clara. */
 const DIRECT_DOWNLOAD_MAX_BYTES = 18 * 1024 * 1024;
 /** Teto de páginas enviadas para OCR em uma execução. */
@@ -47,6 +42,7 @@ export interface IndexResumeProgress {
   native_candidate_pages?: number[];
   native_verified_pages?: number[];
   native_failed_pages?: number[];
+  stamp_folios?: Record<number, number>;
   ocr_pages_done?: number[];
   ocr_failed_pages?: number[];
   ocr_pages_total?: number;
@@ -128,8 +124,10 @@ export async function indexDocumentCore(params: IndexDocumentParams): Promise<In
   );
 
   const activeResume = legacyAutomaticOcrResume ? null : params.resumeProgress;
+  const folios = { ...activeResume?.stamp_folios };
   let resumeState: IndexResumeProgress = {
     ...(activeResume ?? {}),
+    stamp_folios: folios,
     run_id: activeResume?.run_id && /^[a-f0-9-]{36}$/i.test(activeResume.run_id) ? activeResume.run_id : crypto.randomUUID(),
     weak_pages: [...(activeResume?.weak_pages ?? [])],
     native_detection_version: NATIVE_DETECTION_VERSION,
@@ -275,6 +273,9 @@ export async function indexDocumentCore(params: IndexDocumentParams): Promise<In
         metadata: {
           format,
           block_kind: c.source_kind,
+          ...(c.page_start && c.page_start === c.page_end && folios[c.page_start]
+            ? { folio: folios[c.page_start], folio_verified: true, folio_source: "pdf_stamp" }
+            : {}),
           index_run_id: resumeState.run_id,
         },
       }));
@@ -484,6 +485,7 @@ export async function indexDocumentCore(params: IndexDocumentParams): Promise<In
             let info;
             try {
               info = await readPdfPageInfoWithRetry(pdf, page);
+              if (info.folio) folios[page] = info.folio;
             } catch {
               // Falha do parser não significa ausência de texto. A página será
               // verificada por uma segunda via antes de qualquer OCR.
@@ -577,6 +579,7 @@ export async function indexDocumentCore(params: IndexDocumentParams): Promise<In
                 let info;
                 try {
                   info = await readPdfPageInfoWithRetry(localPdf, page);
+                  if (info.folio) folios[page] = info.folio;
                 } catch (error) {
                   throw new Error(
                     `native_text_verification_failed_page_${page}: ${

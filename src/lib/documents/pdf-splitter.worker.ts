@@ -10,7 +10,8 @@
 import {
   DEFAULT_TARGET_PART_BYTES,
   partFilename,
-  planSplit,
+  measuredSplit,
+  serializeRange,
   type SplitPlanRange,
 } from "./pdf-splitter.core";
 
@@ -97,14 +98,7 @@ async function emitNextPart() {
   current.busy = true;
   try {
     const { PDFDocument } = await import("pdf-lib");
-    const output = await PDFDocument.create();
-    const pageIndices = Array.from(
-      { length: range.end - range.start },
-      (_, index) => range.start + index,
-    );
-    const pages = await output.copyPages(current.source, pageIndices);
-    for (const page of pages) output.addPage(page);
-    const saved = await output.save();
+    const saved = await serializeRange(current.source, range, PDFDocument);
     const bytes = saved.buffer.slice(
       saved.byteOffset,
       saved.byteOffset + saved.byteLength,
@@ -134,11 +128,12 @@ async function start(input: SplitterWorkerStart) {
     const bytes = new Uint8Array(input.bytes);
     const source = await PDFDocument.load(bytes, { ignoreEncryption: true });
     const originalPageCount = source.getPageCount();
-    const ranges = planSplit(
-      originalPageCount,
+    const ranges = await measuredSplit(
+      source,
+      PDFDocument,
+      bytes.byteLength,
       input.maxPartPages,
       input.minSplitPages,
-      bytes.byteLength,
       input.targetPartBytes || DEFAULT_TARGET_PART_BYTES,
     );
 
