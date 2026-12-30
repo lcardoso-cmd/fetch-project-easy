@@ -12,7 +12,7 @@ import { compactAlphanumericLength } from "./pdf-text-quality";
 const INITIAL_CHUNK = 128 * 1024;
 const RANGE_CHUNK = 256 * 1024;
 const RANGE_REQUEST_TIMEOUT_MS = 12_000;
-const STRONG_TEXT_WITHOUT_IMAGE_INSPECTION = 120;
+const STRONG_TEXT_WITHOUT_IMAGE_INSPECTION = 16;
 
 export interface PdfPageInfo extends PdfPageTextSignals {
   page: number;
@@ -20,6 +20,7 @@ export interface PdfPageInfo extends PdfPageTextSignals {
 
 export interface RangePdfDoc {
   numPages: number;
+  sourceSize?: number;
   /** Total de bytes efetivamente transferidos até agora. */
   bytesFetched(): number;
   pageInfo(page: number): Promise<PdfPageInfo>;
@@ -34,7 +35,7 @@ export class RangeNotSupportedError extends Error {
   }
 }
 
-async function fetchRange(url: string, begin: number, endInclusive: number): Promise<Uint8Array> {
+async function fetchRange(url: string, begin: number, endInclusive: number, expectedTotal?: number) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), RANGE_REQUEST_TIMEOUT_MS);
   try {
@@ -53,7 +54,18 @@ async function fetchRange(url: string, begin: number, endInclusive: number): Pro
       await res.body?.cancel().catch(() => {});
       throw new RangeNotSupportedError();
     }
-    return new Uint8Array(await res.arrayBuffer());
+    const match = /^bytes (\d+)-(\d+)\/(\d+)$/i.exec(res.headers.get("content-range") ?? "");
+    const total = match ? Number(match[3]) : undefined;
+    const expectedEnd = total ? Math.min(endInclusive, total - 1) : endInclusive;
+    if ((match && (Number(match[1]) !== begin || Number(match[2]) !== expectedEnd ||
+        !Number.isSafeInteger(total) || (expectedTotal && expectedTotal !== total))) ||
+        Number(res.headers.get("content-length")) > expectedEnd - begin + 1) {
+      await res.body?.cancel().catch(() => {});
+      throw new Error("range_size_mismatch");
+    }
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    if (bytes.length !== expectedEnd - begin + 1) throw new Error("range_size_mismatch");
+    return {bytes, total};
   } catch (error) {
     if (controller.signal.aborted) throw new Error("range_fetch_timeout");
     throw error;
@@ -93,10 +105,11 @@ function createRangeFailureGate(): RangeFailureGate {
 
 /** Tamanho do objeto, via HEAD com fallback para Range 0-0. */
 export async function remoteFileSize(url: string): Promise<number> {
-  const head = await fetch(url, { method: "HEAD" });
+  const head = await fetch(url, { method: "HEAD", signal: AbortSignal.timeout(RANGE_REQUEST_TIMEOUT_MS) });
   const len = Number(head.headers.get("content-length") ?? 0);
-  if (Number.isFinite(len) && len > 0) return len;
-  const probe = await fetch(url, { headers: { Range: "bytes=0-0" } });
+  if (head.ok && Number.isSafeInteger(len) && len > 0) return len;
+  const probe = await fetch(url, { headers: { Range: "bytes=0-0" }, signal: AbortSignal.timeout(RANGE_REQUEST_TIMEOUT_MS) });
+  await probe.body?.cancel().catch(() => {});
   const cr = probe.headers.get("content-range");
   const total = cr ? Number(cr.split("/")[1]) : 0;
   return Number.isFinite(total) ? total : 0;
@@ -110,19 +123,20 @@ export async function openRemotePdf(url: string, knownLength?: number): Promise<
   const { getResolvedPDFJS } = await import("unpdf");
   const pdfjs = (await getResolvedPDFJS()) as unknown as PdfJsLibrary;
 
-  const length = knownLength && knownLength > 0 ? knownLength : await remoteFileSize(url);
-  if (!length) throw new Error("file_missing");
+  const hint = knownLength && knownLength > 0 ? knownLength : await remoteFileSize(url);
+  if (!Number.isSafeInteger(hint) || hint <= 0) throw new Error("file_missing");
 
   let fetched = 0;
   const rangeGate = createRangeFailureGate();
-  const initial = await fetchRange(url, 0, Math.min(INITIAL_CHUNK, length) - 1);
+  const {bytes: initial, total} = await fetchRange(url, 0, Math.min(INITIAL_CHUNK, hint) - 1);
+  const length = total ?? hint;
   fetched += initial.byteLength;
 
   const Base = pdfjs.PDFDataRangeTransport;
   const transport = new Base(length, initial, false, null);
   transport.requestDataRange = (begin: number, end: number) => {
-    void fetchRange(url, begin, Math.min(end, length) - 1)
-      .then((chunk) => {
+    void fetchRange(url, begin, Math.min(end, length) - 1, length)
+      .then(({bytes: chunk}) => {
         fetched += chunk.byteLength;
         transport.onDataRange(begin, chunk);
       })
@@ -145,12 +159,14 @@ export async function openRemotePdf(url: string, knownLength?: number): Promise<
   });
   const doc = await rangeGate.run(() => loadingTask.promise);
 
-  return pdfHandle(
+  const handle = pdfHandle(
     doc,
     pdfjs.OPS,
     () => fetched,
     (work) => rangeGate.run(work),
   );
+  handle.sourceSize = length;
+  return handle;
 }
 
 /**
@@ -339,6 +355,7 @@ export async function readRemotePdfPages(opts: {
   onPage?: (page: number, total: number) => void | Promise<void>;
 }): Promise<{
   pageTexts: string[];
+  sourceSize?: number;
   pageSignals: PdfPageInfo[];
   pageCount: number;
   pagesRead: number;
@@ -373,6 +390,7 @@ export async function readRemotePdfPages(opts: {
       pageTexts,
       pageSignals,
       pageCount: doc.numPages,
+      sourceSize: doc.sourceSize,
       pagesRead,
       failedPages,
       bytesFetched: doc.bytesFetched(),

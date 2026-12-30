@@ -25,7 +25,7 @@ const REQUEST_TIME_BUDGET_MS = 20_000;
 const MAX_CHAIN_DEPTH = 24;
 const CHAIN_COOLDOWN_MS = 1_000;
 /** Bloqueio considerado vencido: o trabalho volta a ser reservável. */
-const STALE_RUNNING_MS = 120_000;
+const STALE_RUNNING_MS = 300_000;
 
 
 export interface WorkerRunResult {
@@ -64,6 +64,7 @@ export function friendlyIndexError(raw: string): string {
   ) {
     return "A camada textual do PDF não pôde ser confirmada. O OCR não foi acionado automaticamente para evitar uma leitura mais lenta e de menor fidelidade. Tente processar novamente.";
   }
+  if (m.includes("range_size_mismatch")) return "O armazenamento retornou uma parte inconsistente do PDF. Tente novamente.";
   if (m.includes("memory limit") || m.includes("exceeded before eof")) {
     return "O arquivo é grande demais para ser lido de uma vez. Divida-o em partes menores e envie novamente.";
   }
@@ -95,10 +96,11 @@ export async function runDocumentQueues(opts: WorkerRunOptions = {}): Promise<Wo
     // Fora disso, a análise do "Novo caso" mantém a prioridade normal.
     let intake = null;
     if (!(i === 0 && opts.preferredDocumentId)) {
-      const { data: intakeRows } = await supabaseAdmin.rpc("claim_intake_jobs", {
+      const { data: intakeRows, error: intakeError } = await supabaseAdmin.rpc("claim_intake_jobs", {
         _worker: worker,
         _limit: 1,
       });
+      if (intakeError) throw intakeError;
       intake = (intakeRows ?? [])[0] ?? null;
     }
     if (intake) {
@@ -131,8 +133,7 @@ export async function runDocumentQueues(opts: WorkerRunOptions = {}): Promise<Wo
       _limit: 1,
     });
     if (claimError) {
-      console.error("[jobs] falha ao reservar indexação", { worker, error: claimError.message });
-      break;
+      throw claimError;
     }
     const job = (indexRows ?? [])[0];
     if (!job) break;
@@ -168,19 +169,13 @@ export async function runDocumentQueues(opts: WorkerRunOptions = {}): Promise<Wo
             onProgress: async (stage, detail) => {
               // Cancelamento cooperativo: o usuário pode parar a leitura de um
               // documento sem afetar os demais da fila.
-              const { data: current } = await supabaseAdmin
+              const beat = await supabaseAdmin
                 .from("document_index_jobs")
-                .select("status")
-                .eq("id", job.id)
-                .maybeSingle();
-              if (current?.status === "cancelled") throw new Error(CANCELLED_MARKER);
-              await supabaseAdmin
-                .from("document_index_jobs")
-                .update({
-                  heartbeat_at: new Date().toISOString(),
-                  progress: { stage, ...(detail ?? {}) },
-                })
-                .eq("id", job.id);
+                .update({ heartbeat_at: new Date().toISOString(), progress: { stage, ...(detail ?? {}) } })
+                .eq("id", job.id).eq("locked_by",worker).eq("status","running")
+                .select("id").maybeSingle();
+              if (beat.error) throw beat.error;
+              if (!beat.data) throw new Error(CANCELLED_MARKER);
             },
           }),
       );
@@ -224,7 +219,7 @@ export async function runDocumentQueues(opts: WorkerRunOptions = {}): Promise<Wo
             finished_at: null,
           })
           .eq("id", job.id)
-          .neq("status", "cancelled");
+          .eq("locked_by",worker).eq("status","running").throwOnError();
         indexDone++;
         console.info("[jobs] checkpoint salvo", {
           worker,
@@ -255,7 +250,7 @@ export async function runDocumentQueues(opts: WorkerRunOptions = {}): Promise<Wo
           locked_by: null,
         })
         .eq("id", job.id)
-        .neq("status", "cancelled");
+        .eq("locked_by",worker).eq("status","running").throwOnError();
       indexDone++;
       console.info("[jobs] indexação concluída", {
         worker,
@@ -268,7 +263,7 @@ export async function runDocumentQueues(opts: WorkerRunOptions = {}): Promise<Wo
         await supabaseAdmin
           .from("document_index_jobs")
           .update({ locked_by: null, locked_at: null, heartbeat_at: new Date().toISOString() })
-          .eq("id", job.id);
+          .eq("id", job.id).eq("locked_by",worker).eq("status","cancelled");
         continue;
       }
       const blocked = isAiBlocked(err);
@@ -287,7 +282,7 @@ export async function runDocumentQueues(opts: WorkerRunOptions = {}): Promise<Wo
           finished_at: exhausted ? new Date().toISOString() : null,
         })
         .eq("id", job.id)
-        .neq("status", "cancelled");
+        .eq("locked_by",worker).eq("status","running").throwOnError();
       indexDone++;
       if (blocked) halted = "ai_blocked";
       console.error("[jobs] indexação falhou", {

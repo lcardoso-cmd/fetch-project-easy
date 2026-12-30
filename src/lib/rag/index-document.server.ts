@@ -33,7 +33,7 @@ const OCR_PAGE_LIMIT = 60;
 const IMAGE_CATALOG_PAGE_LIMIT = 40;
 /** Fatia de tempo máxima gasta com o catálogo em uma execução. */
 const IMAGE_CATALOG_TIME_BUDGET_MS = 15_000;
-const NATIVE_DETECTION_VERSION = "native-v3";
+const NATIVE_DETECTION_VERSION = "native-v4";
 
 
 export interface IndexResumeProgress {
@@ -130,7 +130,7 @@ export async function indexDocumentCore(params: IndexDocumentParams): Promise<In
   const activeResume = legacyAutomaticOcrResume ? null : params.resumeProgress;
   let resumeState: IndexResumeProgress = {
     ...(activeResume ?? {}),
-    run_id: activeResume?.run_id ?? crypto.randomUUID(),
+    run_id: activeResume?.run_id && /^[a-f0-9-]{36}$/i.test(activeResume.run_id) ? activeResume.run_id : crypto.randomUUID(),
     weak_pages: [...(activeResume?.weak_pages ?? [])],
     native_detection_version: NATIVE_DETECTION_VERSION,
     native_candidate_pages: [...(activeResume?.native_candidate_pages ?? [])],
@@ -202,39 +202,21 @@ export async function indexDocumentCore(params: IndexDocumentParams): Promise<In
     }
 
     // ---------- estado do índice: retomada e limpeza ----------
-    if (legacyAutomaticOcrResume && params.resumeProgress?.run_id) {
-      const oldRunId = params.resumeProgress.run_id;
-      const { data: oldRunChunks } = await supabase
-        .from("document_chunks")
-        .select("id, metadata")
-        .eq("document_id", documentId);
-      const oldRunIds = (oldRunChunks ?? [])
-        .filter((chunk) => {
-          const metadata = (chunk.metadata ?? {}) as Record<string, unknown>;
-          return metadata.index_run_id === oldRunId;
-        })
-        .map((chunk) => chunk.id as string);
-      for (let i = 0; i < oldRunIds.length; i += 200) {
-        const { error } = await supabase
-          .from("document_chunks")
-          .delete()
-          .in("id", oldRunIds.slice(i, i + 200));
-        if (error) throw error;
-      }
-    }
-
-    const { data: idxRows } = await supabase
+    // Preserva o índice anterior até confirmar que a nova execução gerou conteúdo.
+    const { data: idxRows, error: idxError } = await supabase
       .from("document_chunks")
       .select("chunk_index")
       .eq("document_id", documentId)
       .order("chunk_index", { ascending: false })
       .limit(1);
+    if (idxError) throw idxError;
     let nextChunkIndex = ((idxRows?.[0]?.chunk_index as number | undefined) ?? -1) + 1;
 
     const { data: pageRows } = await supabase
       .from("document_chunks")
       .select("page_end")
       .eq("document_id", documentId)
+      .eq("metadata->>index_run_id", resumeState.run_id!)
       .eq("source_kind", "text")
       .not("page_end", "is", null)
       .order("page_end", { ascending: false })
@@ -465,6 +447,7 @@ export async function indexDocumentCore(params: IndexDocumentParams): Promise<In
         pdf = await step("parse", () => openPdfBytes(bytes.slice()));
       }
 
+      effectiveSize = pdf.sourceSize ?? effectiveSize;
       pageCount = pdf.numPages;
       const weakPageSet = new Set<number>(activeResume?.weak_pages ?? []);
       const weakPages = () => [...weakPageSet].sort((a, b) => a - b);
@@ -827,29 +810,19 @@ export async function indexDocumentCore(params: IndexDocumentParams): Promise<In
           .trim();
     }
 
-    if (!incomplete && textChunks + visionChunks === 0 && !resuming) {
-      throw new Error("Nenhum conteúdo indexável encontrado no documento.");
-    }
-
     if (!incomplete) {
-      // Remove versões anteriores apenas quando a nova terminou. O run_id
-      // sobrevive às retomadas e evita deixar chunks antigos misturados.
-      const { data: existingChunks } = await supabase
-        .from("document_chunks")
-        .select("id, metadata")
-        .eq("document_id", documentId);
-      const staleIds = (existingChunks ?? [])
-        .filter((chunk) => {
-          const metadata = (chunk.metadata ?? {}) as Record<string, unknown>;
-          return metadata.index_run_id !== resumeState.run_id;
-        })
-        .map((chunk) => chunk.id as string);
-      for (let i = 0; i < staleIds.length; i += 200) {
-        await supabase
-          .from("document_chunks")
-          .delete()
-          .in("id", staleIds.slice(i, i + 200));
-      }
+      const run = resumeState.run_id!;
+      const verified = await supabase.from("document_chunks")
+        .select("id", {head: true, count:"exact"})
+        .eq("document_id", documentId).eq("metadata->>index_run_id", run);
+      if (verified.error) throw verified.error;
+      if (!verified.count) throw new Error("Nenhum conteúdo indexável encontrado no documento.");
+      // Não remover o índice anterior se o trabalho foi cancelado ou perdeu a reserva.
+      await report("finalizing",{percent:98});
+      const removed = await supabase.from("document_chunks").delete()
+        .eq("document_id", documentId).eq("organization_id",organizationId)
+        .or(`metadata->>index_run_id.is.null,metadata->>index_run_id.neq.${run}`);
+      if (removed.error) throw removed.error;
     }
 
     const partialOcr = ocrFailedPages.length > 0;
@@ -867,7 +840,7 @@ export async function indexDocumentCore(params: IndexDocumentParams): Promise<In
             : "ready";
 
 
-    await supabase
+    const persisted = await supabase
       .from("documents")
       .update({
         processing_status: status,
@@ -875,6 +848,7 @@ export async function indexDocumentCore(params: IndexDocumentParams): Promise<In
       })
       .eq("id", documentId);
 
+    if (persisted.error) throw persisted.error;
     if (!incomplete) await report("done", { percent: 100 });
 
     return {
@@ -898,7 +872,7 @@ export async function indexDocumentCore(params: IndexDocumentParams): Promise<In
     };
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
-    await setStatus(`error: ${msg.slice(0, 200)}`);
+    if (msg !== "__job_cancelled__") await setStatus(`error: ${msg.slice(0, 200)}`);
     throw err;
   }
 }

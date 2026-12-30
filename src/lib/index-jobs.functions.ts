@@ -43,7 +43,7 @@ export const listIndexJobs = createServerFn({ method: "POST" })
     const { data: rows } = await context.supabase
       .from("document_index_jobs")
       .select(
-        "id, document_id, case_id, status, progress, attempt_count, max_attempts, last_error_message, heartbeat_at, started_at, created_at",
+        "id, document_id, case_id, status, progress, attempt_count, max_attempts, last_error_message, heartbeat_at, locked_at, started_at, created_at",
       )
       .eq("organization_id", context.organizationId)
       .in("status", ["queued", "running", "error", "paused"])
@@ -68,7 +68,7 @@ export const listIndexJobs = createServerFn({ method: "POST" })
           pages_done?: number | null;
           pages_total?: number | null;
         };
-        const beat = r.heartbeat_at ? new Date(r.heartbeat_at as string).getTime() : 0;
+        const beat = Date.parse(r.heartbeat_at ?? r.locked_at ?? r.started_at ?? r.created_at);
         const position = queuedOrder.indexOf(r.document_id as string);
         return {
           document_id: r.document_id as string,
@@ -93,7 +93,8 @@ export const listIndexJobs = createServerFn({ method: "POST" })
 
     // A tela apenas relata o estado real. Acordar a fila durante polling cria
     // processadores concorrentes; enqueue e a tarefa de recuperação cuidam disso.
-    const runningNow = all.filter((r) => r.status === "running").length;
+    const runningNow = all.filter((r) => r.status === "running" &&
+      now - Date.parse(r.heartbeat_at ?? r.locked_at ?? r.started_at ?? r.created_at) <= STALE_MS).length;
     return {
       jobs,
       running_total: runningNow,

@@ -90,6 +90,7 @@ const STAGE_LABEL: Record<string, string> = {
   chunking: "dividindo em trechos",
   embedding: "preparando para busca",
   analyzing: "analisando",
+  finalizing: "confirmando o índice de busca",
   done: "concluído",
 };
 
@@ -98,19 +99,21 @@ function jobDetail(job: IndexJobView | undefined): string | null {
   if (!job) return null;
   if (job.status === "running") {
     const stage = job.stage ? (STAGE_LABEL[job.stage] ?? job.stage) : "processando";
-    const pages = job.pages ? ` — ${job.pages} páginas` : "";
+    const pages = job.pages_total && job.pages_done != null
+      ? ` · ${job.pages_done} de ${job.pages_total} páginas nesta etapa`
+      : job.pages ? ` · ${job.pages} páginas` : "";
     if (job.stalled)
       return `A leitura começou (${stage}) mas parou de responder. Use "Processar agora".`;
     const warning = job.step_warning ? ` ${job.step_warning}` : "";
-    return `Sendo lido agora: ${stage}${pages}.${warning}`;
+    return `${stage.charAt(0).toUpperCase() + stage.slice(1)}${pages}.${warning}`;
   }
   if (job.status === "queued") {
     const warning = job.step_warning ? ` ${job.step_warning}` : "";
     if (isResuming(job)) {
       const action =
         job.stage === "verifying_text"
-          ? "página(s) verificadas antes do OCR"
-          : "página(s) concluídas";
+          ? "páginas verificadas na segunda leitura do texto"
+          : "páginas concluídas nesta etapa";
       return `Progresso salvo: ${job.pages_done} de ${job.pages_total ?? "?"} ${action}. Aguardando a próxima execução.${warning}`;
     }
     if (job.queue_position === 1)

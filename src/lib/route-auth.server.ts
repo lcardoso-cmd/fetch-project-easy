@@ -66,3 +66,22 @@ export async function authenticateRequest(request: Request) {
   }
   return { supabase, userId, organizationId };
 }
+
+export async function authenticateAiRequest(request: Request) {
+  const auth = await authenticateRequest(request);
+  const [permission, eligibility] = await Promise.all([
+    auth.supabase.rpc("has_org_permission", {
+      _organization_id: auth.organizationId,
+      _user_id: auth.userId,
+      _permission: "ai.use",
+    }),
+    auth.supabase.rpc("org_can_use_ai", { _organization_id: auth.organizationId }),
+  ]);
+  if (permission.error || eligibility.error)
+    throw new Response("Não foi possível validar o acesso.", { status: 503 });
+  if (permission.data !== true || eligibility.data !== true)
+    throw new Response("Acesso à IA indisponível para este usuário ou escritório.", {
+      status: 403,
+    });
+  return auth;
+}

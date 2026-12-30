@@ -9,9 +9,9 @@ export const Route = createFileRoute("/api/tools/transcribe")({
     handlers: {
       POST: async ({ request }) => {
         try {
-          const { authenticateRequest } = await import("@/lib/route-auth.server");
+          const { authenticateAiRequest } = await import("@/lib/route-auth.server");
           try {
-            await authenticateRequest(request);
+            await authenticateAiRequest(request);
           } catch (r) {
             if (r instanceof Response) return r;
             return new Response("Unauthorized", { status: 401 });
