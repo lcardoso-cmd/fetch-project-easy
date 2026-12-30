@@ -1,3 +1,4 @@
+import { comparisonEvidence, comparisonSubjects } from "./rag/comparison";
 import { cosine, documentQuery, rankLexical, termsForSearch } from "./rag/lexical";
 import { pageWithinFile, storeCitation, verifiedFolio } from "./rag/provenance";
 import { isDocUsable } from "./documents/usable";
@@ -240,22 +241,29 @@ export async function prepareRagRun(opts: {
   // escritório, caso e seleção documental. Também alcança OCR já persistido.
   const terms = termsForSearch(data.question);
   const expression = documentQuery(terms);
+  const subjects = comparisonSubjects(data.question);
+  let anchors: Candidate[] = [];
   if (expression && activeDocIds.length) {
-    const find = (ascending: boolean) => supabase.from("document_chunks")
+    const find = (ascending: boolean, query = expression, limit = 72) => supabase.from("document_chunks")
       .select("id,document_id,chunk_index,content,source_kind,page_start,page_end,section_title,sheet_name,row_start,row_end,chunking_version")
       .eq("organization_id", organizationId).eq("case_id", data.case_id)
       .in("document_id", activeDocIds)
-      .textSearch("content_tsv",expression,{config:"portuguese"})
-      .order("page_start", {ascending}).order("chunk_index", {ascending}).limit(72);
+      .textSearch("content_tsv",query,{config:"portuguese"})
+      .order("page_start", {ascending}).order("chunk_index", {ascending}).limit(limit);
     // Incluir o fim dos autos também quando há centenas de correspondências.
-    const results = await Promise.all([find(true),find(false)]);
+    const results = await Promise.all([
+      find(true), find(false),
+      ...subjects.map((subject, i) => find(i === 0, documentQuery(subject), 24)),
+    ]);
     if (!lists.length && results.some(r=>r.error)) throw new Error("Não foi possível consultar o índice textual.");
     const rows = new Map<string, Candidate>();
     for (const result of results) {
       for (const row of result.data ?? []) rows.set(row.id,{...row, vector_similarity:null});
     }
     if (rows.size) {
-      const ranked = rankLexical(terms, [...rows.values()]).slice(0, 16);
+      const pool = [...rows.values()];
+      if (subjects.length) anchors = comparisonEvidence(subjects, pool, data.question);
+      const ranked = rankLexical(terms, pool).slice(0, 16);
       if (!lists.length && embs[0]) {
         // Sem retorno vetorial da RPC, comparar apenas os candidatos que
         // passaram pelos mesmos filtros de acesso, seleção e texto.
@@ -281,7 +289,9 @@ export async function prepareRagRun(opts: {
   const evidence = diversifyByDocument(dedupeOverlapping(fused), 4);
 
   const maxEvidence = tier === "max" ? 12 : tier === "balanced" ? 8 : 6;
-  let primary: Candidate[] = evidence.slice(0, maxEvidence);
+  const byId = new Map(fused.map(row => [row.id, row]));
+  const heads = anchors.map(row => byId.get(row.id) ?? row);
+  let primary: Candidate[] = dedupeOverlapping([...heads, ...evidence]).slice(0, maxEvidence);
 
   // Contexto vizinho (chunk anterior/seguinte) das melhores evidências.
   let neighbors: Candidate[] = [];
@@ -438,7 +448,7 @@ export async function prepareRagRun(opts: {
 
   const retrievalLog: RetrievalLog = {
     question_chars: data.question.length,
-    queries_used: queries.length,
+    queries_used: queries.length + subjects.length,
     keywords_used: keywords.length,
     candidates: candidatesCount,
     retrieved: citations.length,
@@ -715,6 +725,7 @@ INSTRUÇÕES:
 - Se a fonte identifica "fl. N dos autos", cite a folha impressa imediatamente antes da referência, por exemplo "fl. N [F1]". Sem essa indicação, cite apenas a página do PDF e a referência. Não deduza folhas a partir de números no corpo do texto ou da paginação interna de uma peça. Preserve os valores e atribua pedidos e defesas a quem os formulou, sem confundi-los com decisões.
 - Cite a fonte NO MESMO PONTO da afirmação, usando exatamente o identificador entre colchetes exibido acima ([F1], [F2], ...). Nunca invente um identificador que não esteja na lista.
 - Separe claramente o que é CONSTATAÇÃO DOCUMENTAL (o que o trecho diz) do que é ANÁLISE JURÍDICA sua (interpretação, tese, risco).
+- Em comparações, confira cada posição na própria peça sempre que disponível. Separe a transcrição feita pela outra parte do pedido original e conserve condições, alternativas de pagamento e marcos temporais. Se faltar uma peça, explicite qual ponto não pôde conferir. Diferencie alegações, prova documental e decisão judicial.
 - Se os trechos se contradisserem, aponte a contradição e as fontes de cada lado.
 - Se o acervo não sustentar a conclusão, diga o que falta (documento, período, página) em vez de completar com suposição.
 - Trechos marcados como "contexto vizinho" servem para entender o entorno; não os apresente como prova isolada.
