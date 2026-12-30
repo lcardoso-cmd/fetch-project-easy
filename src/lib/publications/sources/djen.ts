@@ -45,7 +45,7 @@ function buildQuery(p: DjenParams): string {
   const q = new URLSearchParams();
   q.set("dataDisponibilizacaoInicio", p.dataDisponibilizacaoInicio ?? todayISO(-7));
   q.set("dataDisponibilizacaoFim", p.dataDisponibilizacaoFim ?? todayISO(0));
-  q.set("itensPorPagina", String(p.itensPorPagina ?? 50));
+  q.set("itensPorPagina", String(p.itensPorPagina ?? 100));
 
   if (p.numeroOab) {
     const oab = parseOab(p.numeroOab);

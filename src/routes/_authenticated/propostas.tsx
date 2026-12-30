@@ -176,7 +176,9 @@ const EMPTY: FormState = {
 function ProposalPage() {
   const { proposal } = Route.useSearch();
   const { organization } = useAccess();
+  const { isLoading: profileLoading } = useProfile();
   const { user } = useAuth();
+  if (profileLoading && !proposal) return <p role="status">Carregando perfil…</p>;
   return (
     <ProposalEditor
       key={[organization?.id, user?.id, proposal ?? "avulsa"].join("/")}
@@ -269,9 +271,21 @@ function ProposalEditor({ linkedProposalId }: { linkedProposalId?: string }) {
       try {
         const d = await getDraftFn({ data: { case_id: activeCaseId } });
         if (cancelled) return;
+        const seed = d?.form ? { ...EMPTY, ...(d.form as FormState), case_id: form.case_id } : form;
+        const restored = {
+          ...seed,
+          firm_name: seed.firm_name || profile?.full_name || "",
+          firm_phone: seed.firm_phone || profile?.phone || "",
+          firm_email: seed.firm_email || user?.email || "",
+          lawyer_name: seed.lawyer_name || profile?.full_name || "",
+          lawyer_title:
+            seed.lawyer_title || (profile?.oab_number ? "OAB " + profile.oab_number : ""),
+        };
+        const body = sanitizeProposalHtml(typeof d?.output === "string" ? d.output : "");
+        lastSerializedRef.current = JSON.stringify({ form: restored, output: body });
+        setForm(restored);
+        setOutput(body);
         if (d?.form) {
-          setForm((f) => ({ ...EMPTY, ...(d.form as FormState), case_id: f.case_id }));
-          setOutput(sanitizeProposalHtml(typeof d.output === "string" ? d.output : ""));
           const ts = new Date(d.updated_at).getTime();
           setSavedAt(ts);
           toast.success("Rascunho restaurado", { description: `Salvo ${formatSavedAt(ts)}.` });
@@ -283,7 +297,6 @@ function ProposalEditor({ linkedProposalId }: { linkedProposalId?: string }) {
         }
       } finally {
         if (!cancelled) {
-          lastSerializedRef.current = "";
           setHydrated(true);
         }
       }
@@ -293,20 +306,6 @@ function ProposalEditor({ linkedProposalId }: { linkedProposalId?: string }) {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeCaseId]);
-
-  // Autofill escritório/advogado a partir do profile do usuário — dados já cadastrados.
-  useEffect(() => {
-    if (!profile || !hydrated || linkedProposalId) return;
-    setForm((f) => ({
-      ...f,
-      firm_name: f.firm_name || profile.full_name || "",
-      firm_practice_areas: f.firm_practice_areas,
-      firm_phone: f.firm_phone || profile.phone || "",
-      firm_email: f.firm_email || user?.email || "",
-      lawyer_name: f.lawyer_name || profile.full_name || "",
-      lawyer_title: f.lawyer_title || (profile.oab_number ? `OAB ${profile.oab_number}` : ""),
-    }));
-  }, [profile, user?.email, hydrated, linkedProposalId]);
 
   // Autosave com debounce -> backend.
   useEffect(() => {
@@ -787,7 +786,7 @@ function ProposalEditor({ linkedProposalId }: { linkedProposalId?: string }) {
   const steps = [
     { n: 1, label: "Documentos" },
     { n: 2, label: "Partes" },
-    { n: 3, label: "Escopo & honorários" },
+    { n: 3, label: "Escopo e honorários" },
     { n: 4, label: "Prévia" },
   ] as const;
 
@@ -838,7 +837,7 @@ function ProposalEditor({ linkedProposalId }: { linkedProposalId?: string }) {
           <Cloud className="h-3 w-3" /> Salvo {formatSavedAt(savedAt)}
         </span>
       );
-    return <span className="text-2xs text-muted-foreground">Autosave ativo</span>;
+    return <span className="text-2xs text-muted-foreground">Salvamento automático</span>;
   };
 
   if (
@@ -866,7 +865,7 @@ function ProposalEditor({ linkedProposalId }: { linkedProposalId?: string }) {
       </section>
     );
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 py-8 sm:py-12 space-y-8">
+    <div className="mx-auto w-full max-w-3xl space-y-5 sm:space-y-7">
       {linkedProposal && (
         <div role="status" className="rounded border bg-muted/40 px-3 py-2 text-[13px]">
           Editando a proposta{" "}
@@ -882,10 +881,10 @@ function ProposalEditor({ linkedProposalId }: { linkedProposalId?: string }) {
       <header className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
         <div className="min-w-0">
           <h1 className="text-page-title text-[var(--ink)] [overflow-wrap:anywhere]">
-            Proposta Comercial
+            Proposta comercial
           </h1>
           <p className="mt-1 text-[13px] text-muted-foreground">
-            Um fluxo em quatro etapas para gerar sua proposta.
+            Defina o escopo e os honorários. Revise o texto antes de enviar.
           </p>
         </div>
         <div className="flex items-center justify-between gap-3">
@@ -950,7 +949,10 @@ function ProposalEditor({ linkedProposalId }: { linkedProposalId?: string }) {
       </header>
 
       {/* Stepper */}
-      <nav aria-label="Etapas" className="flex items-center gap-2 text-[12px]">
+      <nav
+        aria-label="Etapas"
+        className="grid grid-cols-4 sm:flex sm:justify-between items-center border-b text-xs"
+      >
         {steps.map((s, i) => {
           const active = step === s.n;
           const done = step > s.n;
@@ -958,10 +960,14 @@ function ProposalEditor({ linkedProposalId }: { linkedProposalId?: string }) {
             <button
               key={s.n}
               type="button"
+              aria-current={active ? "step" : undefined}
+              aria-label={s.label}
               onClick={() => setStep(s.n)}
               className={cn(
-                "flex items-center gap-2 rounded-md px-2 py-1 transition",
-                active ? "text-foreground" : "text-muted-foreground hover:text-foreground",
+                "flex flex-col gap-1 sm:flex-row items-center justify-center sm:gap-2 border-b-2 py-2 text-[11px] sm:text-sm transition",
+                active
+                  ? "border-primary text-foreground"
+                  : "border-transparent text-muted-foreground hover:text-foreground",
               )}
             >
               <span
@@ -976,8 +982,10 @@ function ProposalEditor({ linkedProposalId }: { linkedProposalId?: string }) {
               >
                 {done ? <Check className="h-3 w-3" /> : s.n}
               </span>
+              <span className={cn("sm:hidden", active && "font-semibold")}>
+                {["Anexos", "Partes", "Escopo", "Prévia"][i]}
+              </span>
               <span className={cn("hidden sm:inline", active && "font-medium")}>{s.label}</span>
-              {i < steps.length - 1 && <span className="mx-1 h-px w-6 bg-border" aria-hidden />}
             </button>
           );
         })}
@@ -987,13 +995,6 @@ function ProposalEditor({ linkedProposalId }: { linkedProposalId?: string }) {
       <section className="space-y-6">
         {step === 1 && (
           <div className="space-y-6">
-            <div>
-              <h2 className="text-[15px] font-medium">Documentos do cliente</h2>
-              <p className="mt-1 text-[13px] text-muted-foreground">
-                Suba petições, contratos ou documentos — a IA sugere cliente, matéria e contraparte
-                automaticamente. Opcional.
-              </p>
-            </div>
             <ProposalAttachmentsPanel
               caseId={activeCaseId}
               proposalId={linkedProposalId}

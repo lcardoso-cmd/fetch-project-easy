@@ -28,7 +28,7 @@ import { createUploadSignedUrl } from "@/lib/documents.functions";
 
 type Props = {
   caseId: string | null;
-  proposalId?:string;
+  proposalId?: string;
   userId: string | undefined;
   onSuggestFields: (fields: ExtractedProposalFields) => void;
 };
@@ -50,7 +50,7 @@ function humanSize(bytes: number) {
   return `${n.toFixed(n >= 10 || i === 0 ? 0 : 1)} ${units[i]}`;
 }
 
-export function ProposalAttachmentsPanel({ caseId,proposalId, userId, onSuggestFields }: Props) {
+export function ProposalAttachmentsPanel({ caseId, proposalId, userId, onSuggestFields }: Props) {
   const qc = useQueryClient();
   const listFn = useServerFn(listProposalAttachments);
   const registerFn = useServerFn(registerProposalAttachment);
@@ -62,10 +62,10 @@ export function ProposalAttachmentsPanel({ caseId,proposalId, userId, onSuggestF
   const [showList, setShowList] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const queryKey = ["proposal-attachments", caseId ?? "none",proposalId??"none"];
+  const queryKey = ["proposal-attachments", caseId ?? "none", proposalId ?? "none"];
   const attachmentsQ = useQuery({
     queryKey,
-    queryFn: () => listFn({ data: { case_id: caseId,proposal_id:proposalId } }),
+    queryFn: () => listFn({ data: { case_id: caseId, proposal_id: proposalId } }),
   });
   const attachments = attachmentsQ.data ?? [];
 
@@ -128,9 +128,10 @@ export function ProposalAttachmentsPanel({ caseId,proposalId, userId, onSuggestF
           toast.error(`Falha ao enviar ${file.name} (HTTP ${uploadResponse.status})`);
           continue;
         }
-        const registered = await registerFn({
+        await registerFn({
           data: {
-            case_id: caseId,proposal_id:proposalId,
+            case_id: caseId,
+            proposal_id: proposalId,
             filename: file.name,
             file_type: contentType,
             file_size: file.size,
@@ -138,13 +139,9 @@ export function ProposalAttachmentsPanel({ caseId,proposalId, userId, onSuggestF
           },
         });
         invalidate();
-        // dispara extração em background — silencioso, resultado aparece no card
-        void runExtract(registered.id, true).then((res) => {
-          if (res?.extracted_fields) {
-            toast.success(`Dados sugeridos de "${file.name}"`);
-          }
-        });
       }
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Não foi possível anexar o arquivo.");
     } finally {
       setUploading(false);
       if (inputRef.current) inputRef.current.value = "";
@@ -168,8 +165,8 @@ export function ProposalAttachmentsPanel({ caseId,proposalId, userId, onSuggestF
           <FileText className="h-5 w-5" /> Documentos do cliente
         </CardTitle>
         <CardDescription>
-          Suba petições, contratos ou documentos enviados pelo cliente. A IA sugere cliente,
-          matéria e contraparte automaticamente. Você pode transformar em caso depois.
+          Anexos são opcionais. Se quiser sugestões de preenchimento, selecione “Extrair com IA” no
+          arquivo. Essa ação consome créditos.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
@@ -192,7 +189,7 @@ export function ProposalAttachmentsPanel({ caseId,proposalId, userId, onSuggestF
               onClick={() => inputRef.current?.click()}
               disabled={uploading}
             >
-              selecione do computador
+              selecione um arquivo
             </button>
           </p>
           <p className="mt-1 text-xs text-muted-foreground">
@@ -227,7 +224,8 @@ export function ProposalAttachmentsPanel({ caseId,proposalId, userId, onSuggestF
               ) : (
                 <ChevronRight className="h-3.5 w-3.5" />
               )}
-              {attachments.length} documento{attachments.length === 1 ? "" : "s"} anexado{attachments.length === 1 ? "" : "s"} a esta proposta
+              {attachments.length} documento{attachments.length === 1 ? "" : "s"} anexado
+              {attachments.length === 1 ? "" : "s"} a esta proposta
             </button>
             {showList && (
               <ul className="space-y-2">
@@ -279,12 +277,15 @@ function AttachmentRow({
         );
       case "error":
         return (
-          <Badge variant="outline" className="border-destructive/40 bg-destructive/10 text-destructive">
+          <Badge
+            variant="outline"
+            className="border-destructive/40 bg-destructive/10 text-destructive"
+          >
             <AlertTriangle className="mr-1 h-3 w-3" /> Erro
           </Badge>
         );
       default:
-        return <Badge variant="outline">Pendente</Badge>;
+        return <Badge variant="outline">Anexado</Badge>;
     }
   };
 
@@ -341,7 +342,7 @@ function AttachmentRow({
                 ) : (
                   <Sparkles className="mr-1 h-3 w-3" />
                 )}
-                Extrair
+                Extrair com IA
               </Button>
             )}
             <Button

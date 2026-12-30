@@ -1,3 +1,4 @@
+import { djenQuery, parseDjenPage } from "./djen-page";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { brDate, displayCnj, exactCnj, groupNotices, parseOab, period, toRadarItem } from "./radar";
 import { findDjenCases } from "./radar.server";
@@ -78,4 +79,24 @@ describe("Radar de processos", () => {
       total: 0,
     });
   });
+});
+
+it("ao ler um arquivo local aceita apenas publicações da inscrição cadastrada", () => {
+  const query = djenQuery(reg.key, 7, range.end, 1);
+  const page = parseDjenPage(
+    {
+      items: [
+        null,
+        row,
+        { ...row, id: 2, destinatarioadvogados: null },
+        { ...row, id: 3, siglaTribunal: {} },
+        { ...row, id: 4, destinatarioadvogados: [{ numero_oab: 123, uf_oab: "SP" }] },
+      ],
+    },
+    query,
+    true,
+  );
+  expect(page.items.map((i) => i.id)).toEqual(["1"]);
+  expect(page.excluded).toBe(4);
+  expect(() => parseDjenPage({ items: [], count: 2 }, query)).toThrow(/não enviou/);
 });

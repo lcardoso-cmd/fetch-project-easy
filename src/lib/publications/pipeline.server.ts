@@ -197,7 +197,7 @@ function matchedFieldFor(term: TermRow): string {
 }
 
 async function tryDjen(term: TermRow, variantOverride?: string | null) {
-  const base = { itensPorPagina: 50 as number };
+  const base = { itensPorPagina: 100 as number };
   if (term.kind === "oab") {
     const reg = parseOab(term.value, term.uf);
     if (!reg) throw new Error("OAB sem UF ou inválida.");

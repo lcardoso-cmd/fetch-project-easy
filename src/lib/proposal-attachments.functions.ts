@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { requireOrgPermission } from "@/lib/org-middleware";
+import { requireAiEnabled, requireOrgPermission } from "@/lib/org-middleware";
 import { extractTextFromBlob } from "./cases.functions";
 
 export type ProposalAttachment = {
@@ -128,7 +128,7 @@ function cleanStr(v: unknown, max = 200): string | null {
 }
 
 export const extractProposalAttachment = createServerFn({ method: "POST" })
-  .middleware([requireOrgPermission("proposals.use")])
+  .middleware([requireOrgPermission("proposals.use"), requireAiEnabled])
   .inputValidator((i: unknown) => z.object({ id: z.string().uuid() }).parse(i))
   .handler(async ({ data, context }) => {
     await (
@@ -180,12 +180,21 @@ Documento:
 ${snippet}
 """`;
 
-      const ai = await chatComplete(
-        [
-          { role: "system", content: system },
-          { role: "user", content: userMsg },
-        ],
-        { temperature: 0.1 },
+      const { runWithUsageContext } = await import("./ai-usage.server");
+      const ai = await runWithUsageContext(
+        {
+          userId: context.userId,
+          organizationId: context.organizationId,
+          feature: "proposal_extract",
+        },
+        () =>
+          chatComplete(
+            [
+              { role: "system", content: system },
+              { role: "user", content: userMsg },
+            ],
+            { temperature: 0.1 },
+          ),
       );
 
       let parsed: Record<string, unknown> = {};
@@ -197,7 +206,7 @@ ${snippet}
           .trim();
         parsed = JSON.parse(raw);
       } catch {
-        parsed = {};
+        throw new Error("Não foi possível extrair os campos. Preencha os dados manualmente.");
       }
 
       const extracted: ExtractedProposalFields = {
@@ -212,6 +221,8 @@ ${snippet}
         case_type: cleanStr(parsed.case_type, 80),
       };
 
+      if (!Object.values(extracted).some(Boolean))
+        throw new Error("Nenhum campo identificado. Preencha os dados manualmente.");
       const { data: updated, error: upErr } = await context.supabase
         .from("proposal_attachments")
         .update({

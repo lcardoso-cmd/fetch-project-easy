@@ -1,3 +1,4 @@
+import { djenQuery, parseDjenPage, requestDjen } from "@/lib/publications/djen-page";
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useInfiniteQuery, useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
@@ -174,11 +175,33 @@ function Results({
   });
   const today = brDate();
   const enabled = !!date && date <= today && date >= "2020-01-01";
+  const [imported, setImported] = useState<{
+    key: string;
+    page: ReturnType<typeof parseDjenPage>;
+  } | null>(null);
+  const [importError, setImportError] = useState("");
+  const key = registration + "/" + days + "/" + date;
+  const filePage = imported?.key === key ? imported.page : null;
   const q = useInfiniteQuery({
     queryKey: ["radar", organization?.id, userId, registration, days, date],
     initialPageParam: 1,
-    queryFn: ({ pageParam }) =>
-      fetchPage({ data: { days, end: date, page: pageParam, expected: registration } }),
+    queryFn: async ({ pageParam, signal }) => {
+      // A fonte pública recebe somente o filtro, sem sessão, cookies ou dados do escritório.
+      // Se o navegador não puder ler a resposta (ex. CORS), o servidor consulta pelo perfil.
+      const ctrl = new AbortController();
+      const cancel = () => ctrl.abort();
+      const timer = setTimeout(cancel, 12000);
+      signal.addEventListener("abort", cancel);
+      try {
+        return await requestDjen(djenQuery(registration, days, date, pageParam), ctrl.signal);
+      } catch (err) {
+        if (signal.aborted || (!(err instanceof TypeError) && !ctrl.signal.aborted)) throw err;
+        return fetchPage({ data: { days, end: date, page: pageParam, expected: registration } });
+      } finally {
+        clearTimeout(timer);
+        signal.removeEventListener("abort", cancel);
+      }
+    },
     getNextPageParam: (last, pages) => {
       if (!last.more || pages.length >= 1000) return undefined;
       if (
@@ -194,7 +217,33 @@ function Results({
     retry: false,
     refetchOnWindowFocus: false,
   });
-  const pages = q.data?.pages ?? [];
+  const pages = filePage ? [filePage] : (q.data?.pages ?? []);
+  const openFile = async (file: File) => {
+    setImportError("");
+    try {
+      if (file.size > 16 * 1024 * 1024)
+        throw new Error("Tente uma consulta com período menor. O arquivo excede 16 MB.");
+      const parsed = parseDjenPage(
+        JSON.parse((await file.text()).replace(/^\uFEFF/, "")),
+        djenQuery(registration, days, date, 1),
+        true,
+      );
+      if (!parsed.items.length)
+        throw new Error(
+          "Nenhuma publicação do arquivo confirmou esta OAB e UF no período selecionado.",
+        );
+      setFilter("");
+      setImported({ key, page: parsed });
+    } catch (error) {
+      setImportError(
+        error instanceof SyntaxError
+          ? "Selecione a resposta original do DJEN em JSON."
+          : error instanceof Error
+            ? error.message
+            : "Arquivo inválido.",
+      );
+    }
+  };
   const groups = groupNotices(pages.flatMap((p) => p.items));
   const shown = groups.filter((g) =>
     [g.cnj, displayCnj(g.cnj), g.latest.tribunal, g.latest.orgao, g.latest.classe]
@@ -227,7 +276,12 @@ function Results({
               className={selectStyle}
               id="radar-days"
               value={days}
-              onChange={(e) => setDays(Number(e.target.value) as 7 | 15 | 30)}
+              onChange={(e) => {
+                setFilter("");
+                setImported(null);
+                setImportError("");
+                setDays(Number(e.target.value) as 7 | 15 | 30);
+              }}
             >
               {[7, 15, 30].map((v) => (
                 <option key={v} value={v}>
@@ -245,13 +299,22 @@ function Results({
               min="2020-01-01"
               max={today}
               value={date}
-              onChange={(e) => setDate(e.target.value)}
+              onChange={(e) => {
+                setFilter("");
+                setImported(null);
+                setImportError("");
+                setDate(e.target.value);
+              }}
             />
           </div>
           <Button
             className="col-span-full h-11"
             disabled={!enabled || q.isFetching}
-            onClick={() => void q.refetch()}
+            onClick={() => {
+              setImported(null);
+              setImportError("");
+              void q.refetch();
+            }}
           >
             <RefreshCw className={q.isFetching ? "size-4 animate-spin" : "size-4"} /> Atualizar
           </Button>
@@ -264,9 +327,71 @@ function Results({
           <Loader2 className="size-5 animate-spin" /> Consultando o Diário de Justiça…
         </div>
       ) : null}
-      {q.error && (
-        <div role="alert" className="rounded-lg border bg-card p-4 text-sm">
-          {q.error.message} {last ? "Os dados abaixo são da última consulta disponível." : ""}
+      {enabled && q.error && !filePage && (
+        <div className="space-y-3 rounded-lg border bg-card p-4 text-sm">
+          <p role="alert">
+            {/DJEN/.test(q.error.message)
+              ? q.error.message
+              : "Não foi possível acessar o DJEN agora."}{" "}
+            {last
+              ? "Os dados abaixo são da última consulta disponível."
+              : "A consulta não foi concluída."}
+          </p>
+          {!/limite|429/.test(q.error.message) && (
+            <>
+              <p>
+                Abra a consulta no site do CNJ, salve o resultado em JSON e selecione o arquivo
+                aqui. A leitura é feita neste dispositivo.
+              </p>
+              <div className="flex flex-wrap items-center gap-3">
+                <Button asChild variant="outline">
+                  <a
+                    href={
+                      djenQuery(
+                        registration,
+                        days,
+                        date,
+                        q.isFetchNextPageError ? pages.length + 1 : 1,
+                      ).url
+                    }
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    referrerPolicy="no-referrer"
+                  >
+                    Abrir consulta no CNJ <ExternalLink />
+                  </a>
+                </Button>
+                <label className="relative inline-flex cursor-pointer items-center justify-center rounded-md bg-primary px-4 py-3 font-medium text-primary-foreground focus-within:ring-2">
+                  Ler arquivo do DJEN
+                  <input
+                    aria-label="Ler arquivo do DJEN"
+                    className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                    type="file"
+                    accept=".json,application/json,text/plain"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = "";
+                      if (file) void openFile(file);
+                    }}
+                  />
+                </label>
+              </div>
+              {importError && <p role="alert">{importError}</p>}
+            </>
+          )}
+        </div>
+      )}
+      {filePage && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-4 text-sm"
+        >
+          <p>
+            Exibindo apenas o arquivo local. Confira a origem no portal do DJEN antes de cadastrar.
+          </p>
+          <Button variant="outline" onClick={() => setImported(null)}>
+            Fechar arquivo
+          </Button>
         </div>
       )}
       {last && (
@@ -278,7 +403,8 @@ function Results({
                 {groups.length === 1 ? "processo localizado" : "processos localizados"}
               </h2>
               <p className="mt-1 text-sm text-muted-foreground">
-                {formatDate(last.range.start)} a {formatDate(last.range.end)} · Consulta às{" "}
+                {formatDate(last.range.start)} a {formatDate(last.range.end)} ·{" "}
+                {filePage ? "Leitura às" : "Consulta às"}{" "}
                 {new Date(last.checkedAt).toLocaleTimeString("pt-BR", {
                   timeZone: "America/Sao_Paulo",
                   hour: "2-digit",
@@ -401,7 +527,7 @@ function Results({
               cadastrar.
             </p>
           )}
-          {q.hasNextPage ? (
+          {!filePage && q.hasNextPage ? (
             <Button
               disabled={q.isFetching}
               variant="outline"
