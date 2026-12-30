@@ -17,6 +17,9 @@ export interface PitchItem {
   n?: string;
 }
 
+const agentLead = "Cada processo tem seu próprio agente de IA.";
+const agentDetail =
+  "Ele consulta os autos, cruza informações e indica onde conferir a resposta. Você pode aprofundar a análise sem recontar o caso a cada pergunta.";
 export const PITCH = {
   brand: {
     name: "JurisMind AI",
@@ -28,9 +31,10 @@ export const PITCH = {
 
   hero: {
     eyebrow: "B2B Consulting / Tecnologia",
-    title: "Dos autos à minuta, com a fonte à vista.",
-    subtitle:
-      "O JurisMind AI compara documentos, aponta onde conferir cada informação e prepara uma minuta para sua revisão. A equipe acompanha prazos e tarefas no mesmo caso.",
+    title: "Converse com o seu processo.",
+    lead: agentLead,
+    detail: agentDetail,
+    subtitle: agentLead + " " + agentDetail,
     highlight: "Um agente com o contexto do caso. O advogado sempre no controle.",
   },
 
@@ -69,8 +73,8 @@ export const PITCH = {
         t: "Conduzir",
         d: "Tarefas, prazos e agenda ficam vinculados ao mesmo caso e à equipe.",
       },
-  ] satisfies PitchItem[],
-},
+    ] satisfies PitchItem[],
+  },
 
   guideHighlight: {
     eyebrow: "Guia prático",
@@ -277,8 +281,7 @@ export const PITCH = {
   },
 
   footer: {
-    about:
-      "Organização e análise de documentos para escritórios de advocacia.",
+    about: "Organização e análise de documentos para escritórios de advocacia.",
     company: "Uma solução B2B Consulting.",
   },
 } as const;
@@ -286,11 +289,12 @@ export const PITCH = {
 export type Pitch = typeof PITCH;
 
 export const OFFICE = {
-  label: "IA para escritórios de advocacia",
+  label: "JurisMind AI",
   demo: {
     title: "Reclamação trabalhista",
     question: "As horas extras registradas foram pagas?",
-    summary: "Os cartões de ponto registram 67h30 de horas extras. Os recibos indicam o pagamento de 20h.",
+    summary:
+      "Os cartões de ponto registram 67h30 de horas extras. Os recibos indicam o pagamento de 20h.",
     caption: "Diferença a conferir",
     gap: "47h30",
     period: "Jan a mar de 2024",
@@ -300,21 +304,204 @@ export const OFFICE = {
     ],
     differences: ["14h30", "12h20", "20h40", "47h30"],
     months: ["Janeiro", "Fevereiro", "Março", "Total"],
-    brief: "Entre janeiro e março de 2024, o confronto dos cartões de ponto com os recibos de pagamento indica uma diferença de 47 horas e 30 minutos. Antes de concluir pela existência de saldo, cabe verificar se houve compensação ou pagamento em outra competência.",
+    brief:
+      "Entre janeiro e março de 2024, o confronto dos cartões de ponto com os recibos de pagamento indica uma diferença de 47 horas e 30 minutos. Antes de concluir pela existência de saldo, cabe verificar se houve compensação ou pagamento em outra competência.",
     task: "Conferir o banco de horas e os recibos dos meses seguintes.",
   },
   work: [
-    ["Radar de processos", "Consulte publicações do DJEN pela OAB e identifique processos para acompanhar. A consulta cobre as comunicações públicas do período selecionado."],
-    ["Análise e redação", "Compare versões de um contrato, localize trechos nos autos e prepare peças editáveis. Confira os precedentes nos links dos tribunais."],
-    ["Prazos e equipe", "Vincule tarefas ao caso, defina responsáveis e acompanhe a agenda. Controle quem pode consultar cada caso."],
-    ["Propostas e clientes", "Organize oportunidades comerciais, prepare propostas de honorários e acompanhe as versões enviadas ao cliente."],
-    ["Comunicação do escritório", "Prepare apresentações para reuniões e rascunhos de conteúdo para os canais do escritório. Revise o material antes de divulgar."],
-    ["Gestão do uso de IA", "Acompanhe o consumo por usuário, os custos estimados e o orçamento mensal do escritório."],
+    [
+      "Radar de processos",
+      "Consulte publicações do DJEN pela OAB e identifique processos para acompanhar. A consulta cobre as comunicações públicas do período selecionado.",
+    ],
+    [
+      "Análise e redação",
+      "Compare versões de um contrato, localize trechos nos autos e prepare peças editáveis. Confira os precedentes nos links dos tribunais.",
+    ],
+    [
+      "Prazos e equipe",
+      "Vincule tarefas ao caso, defina responsáveis e acompanhe a agenda. Controle quem pode consultar cada caso.",
+    ],
+    [
+      "Propostas e clientes",
+      "Organize oportunidades comerciais, prepare propostas de honorários e acompanhe as versões enviadas ao cliente.",
+    ],
+    [
+      "Comunicação do escritório",
+      "Prepare apresentações para reuniões e rascunhos de conteúdo para os canais do escritório. Revise o material antes de divulgar.",
+    ],
+    [
+      "Gestão do uso de IA",
+      "Acompanhe o consumo por usuário, os custos estimados e o orçamento mensal do escritório.",
+    ],
   ],
   faq: [
-    ["Como começo a experimentar?", "Explore o exemplo interativo nesta página. Para usar o JurisMind com o seu escritório, solicite um convite. Após a aprovação, o link enviado ao e-mail informado permite concluir o cadastro."],
-    ["Preciso enviar um processo para pedir o convite?", "Não. Basta informar seu nome e e-mail profissional. O nome do escritório é opcional. A demonstração usa dados fictícios."],
-    ["Como confiro uma resposta da IA?", "Abra as referências da resposta e leia os trechos nos documentos do caso. Confira também as páginas citadas e os cálculos antes de usar o conteúdo em uma peça."],
-    ["O Radar encontra todos os processos da minha OAB?", "O Radar pesquisa publicações do DJEN no período consultado. Processos sem publicação nesse intervalo podem ficar de fora. Mantenha a conferência nos canais oficiais."],
+    [
+      "O que significa ter um agente por processo?",
+      "Ao abrir um processo, você conversa com a IA no contexto daquele caso. Os documentos selecionados e as mensagens da conversa orientam as respostas. Ao mudar de processo, o agente consulta o acervo correspondente. Isso dispensa treinar um novo modelo de IA para cada processo.",
+    ],
+    [
+      "Preciso explicar o caso a cada pergunta?",
+      "Você pode continuar a mesma conversa. Depois de identificar uma diferença entre valores, por exemplo, pergunte em que mês ela foi maior. O agente usa o histórico da conversa para interpretar a pergunta e consulta os documentos para responder.",
+    ],
+    [
+      "O que a equipe encontra ao abrir um caso?",
+      "Os documentos reunidos para análise, as tarefas, os responsáveis e os prazos vinculados ao caso. O escritório define quais profissionais têm acesso.",
+    ],
+    [
+      "O Radar localiza todos os processos da minha OAB?",
+      "A busca por OAB considera as comunicações públicas do Diário de Justiça Eletrônico Nacional (DJEN) no período escolhido. Processos sem publicação nesse intervalo podem ficar de fora. Mantenha a conferência nos canais oficiais.",
+    ],
+    [
+      "Como confiro as informações usadas em uma peça?",
+      "Consulte o documento e a página indicados na análise. Revise os trechos e cálculos antes de usar a minuta. Para jurisprudência, abra o link do tribunal e leia o inteiro teor da decisão.",
+    ],
+    [
+      "Posso comparar contratos e consultar precedentes?",
+      "Sim. Você pode comparar versões de um contrato e localizar os trechos que mudaram. A pesquisa de jurisprudência traz links dos tribunais para consultar as decisões separadamente dos documentos do caso.",
+    ],
+    [
+      "Como funciona o acesso por convite?",
+      "Informe seu nome e e-mail profissional. O nome do escritório é opcional. A B2B Consulting analisa a solicitação e, se aprovada, envia um link por e-mail para concluir o cadastro. Você pode solicitar acesso sem enviar documentos de clientes.",
+    ],
   ],
 } as const;
+
+// Exemplos públicos e fictícios. Os dados do visitante não entram na simulação.
+export const DEMO_CASES = [
+  {
+    title: "Reclamação trabalhista",
+    sources: [
+      [
+        "Cartões de ponto",
+        "12",
+        "Horas extras registradas",
+        "Janeiro de 2024|22h30",
+        "Fevereiro de 2024|18h20",
+        "Março de 2024|26h40",
+        "Total do trimestre|67h30",
+      ],
+      [
+        "Recibos",
+        "28",
+        "Horas extras pagas",
+        "Janeiro de 2024|8h00",
+        "Fevereiro de 2024|6h00",
+        "Março de 2024|6h00",
+        "Total do trimestre|20h00",
+      ],
+    ],
+    turns: [
+      [
+        "Todas as horas extras foram pagas?",
+        "Os cartões registram **67h30** de horas extras. Os recibos indicam o pagamento de **20h**. A diferença de **47h30** precisa ser conferida.",
+      ],
+      [
+        "Em que mês a diferença foi maior?",
+        "Em **março**. O cartão registra 26h40 e o recibo indica 6h pagas. A diferença de **20h40** supera as de janeiro (14h30) e fevereiro (12h20).",
+      ],
+      [
+        "Posso tratar as 47h30 como saldo devido?",
+        "Ainda não. Os dois documentos mostram uma diferença, mas não esclarecem se houve compensação ou pagamento posterior. Confira o **banco de horas** e os recibos dos meses seguintes.",
+      ],
+    ],
+  },
+  {
+    title: "Cobrança contratual",
+    sources: [
+      [
+        "Contrato",
+        "4",
+        "Cláusula 5 · Pagamento",
+        "Parcela na assinatura|R$ 30.000",
+        "Parcela após o aceite|R$ 50.000",
+        "Valor contratado|R$ 80.000",
+      ],
+      [
+        "Comprovante",
+        "9",
+        "Transferência bancária",
+        "Identificação|Parcela inicial",
+        "Valor transferido|R$ 30.000",
+      ],
+    ],
+    turns: [
+      [
+        "O contrato foi pago integralmente?",
+        "O contrato prevê **R$ 80 mil** em duas parcelas. O comprovante registra **R$ 30 mil**. Os documentos consultados não comprovam o pagamento dos outros **R$ 50 mil**.",
+      ],
+      [
+        "Quando vence essa segunda parcela?",
+        "A **cláusula 5** vincula os R$ 50 mil ao aceite da entrega. Para identificar a data, falta conferir o documento que formaliza esse aceite.",
+      ],
+      [
+        "Já posso afirmar que houve atraso?",
+        "Esses documentos não bastam. Para verificar eventual atraso, confira **quando houve o aceite** e se existe comprovante de pagamento da segunda parcela.",
+      ],
+    ],
+  },
+];
+export const DEMO_PANELS = [
+  {
+    title: "Visão geral",
+    description: "",
+    headers: ["Prioridades de hoje", "Responsável", "Horário"],
+    rows: [
+      ["Revisar proposta de honorários", "Consultoria contratual", "AL", "Ana Lima", "09h00"],
+      ["Conferir banco de horas", "Reclamação trabalhista", "BR", "Bruno Reis", "11h30"],
+      ["Apresentar análise ao cliente", "Revisão de contrato", "CD", "Clara Dias", "15h00"],
+    ],
+  },
+  {
+    title: "Propostas",
+    description: "Acompanhe cada negociação e consulte a versão mais recente da proposta de honorários.",
+    headers: ["Oportunidade", "Responsável", "Situação"],
+    rows: [
+      ["Consultoria contratual", "Versão 02", "AL", "Ana Lima", "Em revisão"],
+      ["Assessoria societária", "Versão 01", "CD", "Clara Dias", "Enviada"],
+      ["Análise de locação", "Versão 03", "BR", "Bruno Reis", "Enviada"],
+    ],
+  },
+  {
+    title: "Casos",
+    description:
+      "Consulte a próxima providência de cada caso. Abra a reclamação trabalhista para conferir os documentos usados na análise.",
+    headers: ["Caso", "Responsável", "Próxima etapa"],
+    rows: [
+      ["Reclamação trabalhista", "Conferência de horas extras", "BR", "Bruno Reis", "Ver análise"],
+      ["Revisão de contrato", "Reunião com o cliente", "CD", "Clara Dias", "Apresentação"],
+      ["Ação de cobrança", "Comprovantes de pagamento", "AL", "Ana Lima", "Revisão"],
+    ],
+  },
+  {
+    title: "Radar de processos",
+    description:
+      "Consulte as publicações do DJEN pela OAB e selecione os processos que deseja acompanhar. A busca considera apenas o período consultado.",
+    headers: ["Publicação", "Tribunal", "Consulta"],
+    rows: [
+      ["Intimação", "Reclamação trabalhista", "", "TRT-1", "Hoje"],
+      ["Despacho", "Ação de cobrança", "", "TJRJ", "Hoje"],
+    ],
+  },
+  {
+    title: "Agenda",
+    description:
+      "Veja como a equipe distribuiu os compromissos do dia. Os horários deste exemplo são internos.",
+    headers: ["Atividade", "Responsável", "Horário"],
+    rows: [
+      ["Revisar proposta de honorários", "Consultoria contratual", "AL", "Ana Lima", "09h00"],
+      ["Conferir banco de horas", "Reclamação trabalhista", "BR", "Bruno Reis", "11h30"],
+      ["Apresentar análise ao cliente", "Revisão de contrato", "CD", "Clara Dias", "15h00"],
+    ],
+  },
+  {
+    title: "Equipe",
+    description:
+      "Confira as atribuições de cada profissional. O escritório define quem pode consultar cada caso.",
+    headers: ["Profissional", "Atividade", "Horário"],
+    rows: [
+      ["Ana Lima", "Consultoria contratual", "", "Proposta", "09h00"],
+      ["Bruno Reis", "Reclamação trabalhista", "", "Conferência", "11h30"],
+      ["Clara Dias", "Revisão de contrato", "", "Reunião", "15h00"],
+    ],
+  },
+];
