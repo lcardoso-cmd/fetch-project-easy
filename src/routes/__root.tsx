@@ -41,8 +41,8 @@ function NotFoundComponent() {
   );
 }
 
-function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
-  return <ErrorFallback error={error} reset={reset} boundary="tanstack_root_error_component" />;
+function ErrorComponent({ error, reset }: { error: unknown; reset: () => void }) {
+  return <ErrorFallback error={error instanceof Error ? error : new Error(String(error))} reset={reset} boundary="tanstack_root_error_component" />;
 }
 
 

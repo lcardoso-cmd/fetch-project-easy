@@ -12,7 +12,7 @@ export const getRouter = () => {
     scrollRestoration: true,
     defaultPreloadStaleTime: 0,
     defaultErrorComponent: ({ error, reset }) => (
-      <ErrorFallback error={error} reset={reset} boundary="router_default" />
+      <ErrorFallback error={error instanceof Error ? error : new Error(String(error))} reset={reset} boundary="router_default" />
     ),
   });
 
