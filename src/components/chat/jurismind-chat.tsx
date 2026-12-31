@@ -51,7 +51,6 @@ import {
   AlertCircle,
   ArrowLeft,
   History,
-  BrainCircuit,
   CalendarIcon,
   ChevronDown,
   FileText,
@@ -87,7 +86,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { JurisMindMark, JURISMIND_CONTEXT } from "@/components/brand/jurismind-mark";
+import { JurisMindLogo, JurisMindMark, JURISMIND_CONTEXT } from "@/components/brand/jurismind-mark";
 import {
   blobToBase64,
   concatFloat32,
@@ -1956,9 +1955,8 @@ export function JurisMindChat({
             >
               {contextOpen ? <PanelLeftClose className="h-4 w-4" /> : <PanelLeftOpen className="h-4 w-4" />}
             </Button>
-            <BrainCircuit className="hidden h-5 w-5 shrink-0 text-primary lg:block" />
             <div className="min-w-0 flex-1">
-              <p className="hidden truncate text-sm font-semibold sm:text-base lg:block">JurisMind AI</p>
+              <JurisMindLogo height={25} className="hidden lg:block" />
               <p className="truncate text-[15px] font-semibold lg:hidden" title={caseInfo.title}>{caseInfo.title}</p>
               <p className="truncate text-2xs text-muted-foreground sm:text-xs">
                 <span className="sm:hidden">{selectedDocIds.size} de {readyDocs.length} docs.</span>

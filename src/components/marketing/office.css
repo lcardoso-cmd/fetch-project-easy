@@ -133,8 +133,8 @@
   white-space: nowrap;
 }
 .jm-home .logo img {
-  width: 34px;
-  border-radius: 8px;
+  width: 164px;
+  height: auto;
 }
 .jm-home nav,
 .jm-home .actions {
@@ -565,7 +565,7 @@
   font-size: 1.15rem;
 }
 .jm-home footer .logo img {
-  width: 28px;
+  width: 139px;
 }
 @media (max-width: 1000px) {
   .jm-home nav {
@@ -719,7 +719,7 @@
     gap: 7px;
   }
   .jm-home .logo img {
-    width: 29px;
+    width: clamp(122px, 37vw, 148px);
   }
   .jm-home .actions {
     gap: 10px;
@@ -1459,9 +1459,6 @@
 }
 .jm-home :is(b, strong) {
   font-weight: 600;
-}
-.jm-home .logo img {
-  height: auto;
 }
 .jm-home .agentline img {
   width: 23px;

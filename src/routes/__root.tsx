@@ -1,3 +1,4 @@
+import { JurisMindIcons } from "@/components/brand/jurismind-mark";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
@@ -91,9 +92,6 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "twitter:image", content: OG_IMAGE_URL },
     ],
     links: [
-      { rel: "icon", type: "image/png", href: "/favicon.png" },
-      { rel: "shortcut icon", type: "image/png", href: "/favicon.png" },
-      { rel: "apple-touch-icon", href: "/favicon.png" },
       { rel: "stylesheet", href: appCss },
       { rel: "preload", href: "/fonts/plex-400.woff2", as: "font", type: "font/woff2", crossOrigin: "anonymous" },
       { rel: "preload", href: "/fonts/serif-500.woff2", as: "font", type: "font/woff2", crossOrigin: "anonymous" },
@@ -108,7 +106,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
               "@type": "Organization",
               name: "JurisMind AI",
               url: "https://jurismind.b2bconsulting.com.br",
-              logo: OG_IMAGE_URL,
+              logo: "https://jurismind.b2bconsulting.com.br/brand/jm12/jurismind-ai-logo-claro.svg",
               sameAs: ["https://jurismind.b2bconsulting.com.br"],
             },
             {
@@ -154,6 +152,7 @@ function RootComponent() {
     <GlobalErrorBoundary boundary="app_root">
       <QueryClientProvider client={queryClient}>
         <ThemeProvider>
+          <JurisMindIcons />
           <AuthProvider>
             <UploadManagerProvider>
               {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}

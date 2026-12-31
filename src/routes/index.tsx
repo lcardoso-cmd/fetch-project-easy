@@ -1,3 +1,4 @@
+import { JurisMindLogo } from "@/components/brand/jurismind-mark";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState, useRef } from "react";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -60,8 +61,7 @@ export const Route = createFileRoute("/")({
 function Brand() {
   return (
     <a href="#inicio" className="logo">
-      <img alt="" src="/favicon.png" width={34} height={34} />
-      JurisMind AI
+      <JurisMindLogo height={40} />
     </a>
   );
 }

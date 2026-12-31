@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useLocation } from "@tanstack/react-router";
-import { JurisMindMark, JURISMIND_CONTEXT } from "@/components/brand/jurismind-mark";
+import { JurisMindLogo, JurisMindMark, JURISMIND_CONTEXT } from "@/components/brand/jurismind-mark";
 import { useAuth } from "@/hooks/use-auth";
 import { UserMenu } from "@/components/layout/user-menu";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -806,11 +806,10 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
               aria-label="Ir para o Início"
               className="flex min-w-0 items-center gap-2 rounded-[6px] outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
             >
-              <JurisMindMark size={22} context={JURISMIND_CONTEXT.header} interactive />
-              {!collapsed && (
-                <span className="truncate font-sans text-[17px] font-semibold leading-5 tracking-tight text-sidebar-foreground">
-                  JurisMind AI
-                </span>
+              {collapsed ? (
+                <JurisMindMark size={28} context={JURISMIND_CONTEXT.header} interactive />
+              ) : (
+                <JurisMindLogo height={36} interactive />
               )}
             </Link>
             {!collapsed && (
@@ -875,10 +874,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
                 >
                   <SheetTitle className="sr-only">Menu de navegação</SheetTitle>
                   <div className="flex h-14 shrink-0 items-center gap-2 px-3">
-                    <JurisMindMark size={22} context={JURISMIND_CONTEXT.header} interactive />
-                    <span className="truncate font-sans text-[17px] font-semibold text-sidebar-foreground">
-                      JurisMind AI
-                    </span>
+                    <JurisMindLogo height={36} interactive />
                   </div>
                   {canAdminB2B && (
                     <div className="shrink-0">
@@ -907,10 +903,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
                 aria-label="Ir para o Início"
                 className="group flex min-w-0 items-center gap-2 rounded-[6px] outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <JurisMindMark size={25} context={JURISMIND_CONTEXT.header} interactive />
-                <span className="whitespace-nowrap font-sans text-[17px] font-semibold tracking-tight">
-                  JurisMind AI
-                </span>
+                <JurisMindLogo height={32} interactive />
               </Link>
             </div>
             <div className="flex shrink-0 items-center">

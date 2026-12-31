@@ -1,86 +1,10 @@
-import sidebarIcon from "@/assets/brain-sidebar.png.asset.json";
-import squareNavy from "@/assets/brain-square-navy.png.asset.json";
-import squareWhite from "@/assets/brain-square-white.png.asset.json";
-import glyphNavy from "@/assets/brain-glyph-navy.png.asset.json";
-import glyphWhite from "@/assets/brain-glyph-white.png.asset.json";
+import { useTheme } from "@/hooks/use-theme";
 import { cn } from "@/lib/utils";
 import { z } from "zod";
 
-/**
- * JurisMind brand mark — unified icon component.
- *
- * Use `context` to pick the correct layout variant automatically. This is the
- * preferred API because it keeps the whole app consistent when a design token
- * changes (e.g. if the landing header icon should switch from square-navy to
- * sidebar, you update only CONTEXT_TO_VARIANT below).
- *
- * ## `context` guide (recommended)
- *
- * | Context         | Where to use it                            | Result                                  |
- * |-----------------|-------------------------------------------|-----------------------------------------|
- * | `sidebar`       | Sidebar / mobile app header              | White bg, navy brain, rounded corners   |
- * | `header`        | Landing page header                      | Navy bg, white brain, rounded corners   |
- * | `landing`       | Hero sections, feature cards on home     | Navy bg, white brain, rounded corners   |
- * | `auth`          | Authentication screen                      | Navy bg, white brain, rounded corners   |
- * | `chat`          | Chat placeholder, assistant avatars      | Navy bg, white brain, rounded corners   |
- * | `chip-dark`     | Chips/badges on dark surfaces              | White bg, navy brain, rounded corners   |
- * | `inline-light`  | Inline with text on light backgrounds    | Navy brain, transparent bg              |
- * | `inline-dark`   | Inline with text on dark backgrounds     | White brain, transparent bg             |
- *
- * ## Practical examples
- *
- * ```tsx
- * // Sidebar menu (preferred — always use context)
- * <JurisMindMark context="sidebar" size={28} />
- *
- * // Landing page header
- * <JurisMindMark context="header" size={32} />
- *
- * // Hero feature card with a dark primary background
- * <JurisMindMark context="landing" size={48} />
- *
- * // Auth screen logo
- * <JurisMindMark context="auth" size={40} />
- *
- * // Chat empty state / assistant avatar
- * <JurisMindMark context="chat" size={64} />
- *
- * // Chip inside a dark badge
- * <JurisMindMark context="chip-dark" size={16} />
- *
- * // Inline next to a heading on a white card
- * <h3><JurisMindMark context="inline-light" size={20} /> Assistente IA</h3>
- *
- * // Inline next to text on a navy banner
- * <p><JurisMindMark context="inline-dark" size={18} /> JurisMind AI</p>
- * ```
- *
- * ## When to use `variant` (override only)
- *
- * `variant` exists for exceptional cases where a specific asset must be forced
- * regardless of the context convention. You should almost always prefer `context`.
- *
- * Good reasons to use `variant`:
- * - A marketing page needs a one-off transparent glyph on a dark hero despite the
- *   global `header` context mapping to square-navy.
- * - A third-party embed / white-label requires the white-square version.
- * - You are building a design-system showcase that intentionally shows every asset.
- *
- * Bad reasons to use `variant`:
- * - “I just want the sidebar icon in the header.” → Change the `header` mapping
- *   in CONTEXT_TO_VARIANT instead, or add a new context if the design really
- *   differs.
- * - “The chat icon looks better here.” → That means the `chat` context mapping is
- *   wrong; update it once for the whole app.
- *
- * Example override:
- * ```tsx
- * <JurisMindMark context="header" variant="glyph-white" size={24} />
- * ```
- * This renders the transparent white glyph while still documenting *why* it is
- * there through `context`.
- */
+const BRAND = "/brand/jm12/jurismind-ai";
 
+/** Identificadores públicos mantidos para os consumidores do componente. */
 export const JURISMIND_VARIANTS = [
   "sidebar",
   "square-navy",
@@ -105,14 +29,6 @@ export const JURISMIND_VARIANT = {
   glyphNavy: "glyph-navy",
   glyphWhite: "glyph-white",
 } as const satisfies Record<string, JurisMindVariant>;
-
-const SOURCES: Record<JurisMindVariant, string> = {
-  sidebar: sidebarIcon.url,
-  "square-navy": squareNavy.url,
-  "square-white": squareWhite.url,
-  "glyph-navy": glyphNavy.url,
-  "glyph-white": glyphWhite.url,
-};
 
 /** Fallback variant used when a caller passes `null`, `undefined` or unknown. */
 export const DEFAULT_JURISMIND_VARIANT: JurisMindVariant = "sidebar";
@@ -315,32 +231,6 @@ const CONTEXT_TO_VARIANT: Record<JurisMindContext, JurisMindVariant> = {
 };
 
 /**
- * Tipos de composição do mark quando derivado de `context`:
- * - `square-token`: wrapper com bg tokenizado (fixo por contexto);
- * - `square-token-theme-aware`: wrapper que troca navy↔branco via `.dark`;
- * - `glyph`: apenas o glyph transparente, sem quadrado;
- * - `glyph-theme-aware`: glyph que troca navy↔branco via `.dark`.
- * Sidebar/chip-dark são fixos porque seus fundos são fixos por design.
- */
-type ContextComposition =
-  | { kind: "square-token"; tone: "navy" | "surface" }
-  | { kind: "square-token-theme-aware" }
-  | { kind: "glyph"; tone: "navy" | "white" }
-  | { kind: "glyph-theme-aware" };
-
-const CONTEXT_COMPOSITION: Record<JurisMindContext, ContextComposition> = {
-  sidebar: { kind: "square-token", tone: "surface" },      // sidebar navy fixa
-  header: { kind: "square-token-theme-aware" },
-  landing: { kind: "square-token-theme-aware" },
-  auth: { kind: "square-token-theme-aware" },
-  chat: { kind: "square-token-theme-aware" },
-  "chip-dark": { kind: "square-token", tone: "surface" },  // chip sempre em bg escuro
-  inline: { kind: "glyph-theme-aware" },
-  "inline-light": { kind: "glyph", tone: "navy" },
-  "inline-dark": { kind: "glyph", tone: "white" },
-};
-
-/**
  * Fallback context used when a caller passes `null`, `undefined` or an
  * unknown value. `sidebar` is the safest default because its asset renders
  * legibly on both light and dark surfaces.
@@ -434,87 +324,37 @@ export const JURISMIND_ROUND_CLASS = "rounded-[22%]";
 const INTERACTIVE_CLASS =
   "transition-transform duration-150 ease-out will-change-transform hover:scale-[1.04] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
 
-/** Glyph transparente renderizado dentro de um quadrado tokenizado. */
-function BrandGlyph({ tone, size }: { tone: "navy" | "white"; size: number }) {
-  const src = tone === "navy" ? SOURCES["glyph-navy"] : SOURCES["glyph-white"];
-  // O glyph ocupa ~72% do quadrado (mesma proporção visual dos PNGs antigos).
-  const inner = Math.round(size * 0.72);
+/** Assinatura vetorial completa, sem recompor o nome com a fonte da interface. */
+export function JurisMindLogo({ height = 36, className, interactive }: {
+  height?: number;
+  className?: string;
+  interactive?: boolean;
+}) {
+  const { resolved } = useTheme();
+  const tone = resolved === "dark" ? "escuro" : "claro";
   return (
     <img
-      src={src}
-      alt=""
-      aria-hidden="true"
-      width={inner}
-      height={inner}
-      loading="lazy"
+      src={BRAND + "-logo-" + tone + ".svg"}
+      alt="JurisMind AI"
+      width={Math.round(height * 4.09)}
+      height={height}
       draggable={false}
-      className="block object-contain select-none pointer-events-none"
-      style={{ width: inner, height: inner }}
+      className={cn("block h-auto min-w-0 max-w-full select-none object-contain", interactive && INTERACTIVE_CLASS, className)}
     />
   );
 }
 
-/**
- * Quadrado da marca desenhado via CSS + tokens (`bg-brand-navy` /
- * `bg-brand-surface`) com o glyph transparente sobreposto. Substitui os
- * quadrados embutidos nos PNGs (`square-navy`, `square-white`) para que
- * mudanças de tema/paleta se propaguem automaticamente.
- */
-function BrandSquare({
-  tone,
-  size,
-  rounded,
-  interactive,
-  className,
-  themeAware,
-}: {
-  tone?: "navy" | "surface";
-  size: number;
-  rounded: boolean;
-  interactive: boolean;
-  className?: string;
-  /** Quando true ignora `tone` e alterna navy↔surface via `.dark`. */
-  themeAware?: boolean;
-}) {
-  const commonWrapper = cn(
-    "inline-flex items-center justify-center shrink-0 select-none align-middle overflow-hidden",
-    rounded && JURISMIND_ROUND_CLASS,
-    interactive && INTERACTIVE_CLASS,
-    className,
-  );
-  const style = { width: size, height: size } as const;
-
-  if (themeAware) {
-    return (
-      <span
-        role="img"
-        aria-label="JurisMind AI"
-        className={cn(commonWrapper, "bg-brand-navy dark:bg-brand-surface")}
-        style={style}
-      >
-        {/* light: quadrado navy → glyph branco */}
-        <span className="contents dark:hidden">
-          <BrandGlyph tone="white" size={size} />
-        </span>
-        {/* dark: quadrado branco → glyph navy */}
-        <span className="contents hidden dark:inline">
-          <BrandGlyph tone="navy" size={size} />
-        </span>
-      </span>
-    );
-  }
-
-  const bg = tone === "navy" ? "bg-brand-navy" : "bg-brand-surface";
-  const glyphTone: "navy" | "white" = tone === "navy" ? "white" : "navy";
+export function JurisMindIcons() {
+  const { resolved } = useTheme();
+  const dark = resolved === "dark";
+  const icon = BRAND + (dark ? "-icone-escuro" : "-icone");
   return (
-    <span
-      role="img"
-      aria-label="JurisMind AI"
-      className={cn(commonWrapper, bg)}
-      style={style}
-    >
-      <BrandGlyph tone={glyphTone} size={size} />
-    </span>
+    <>
+      <link rel="icon" type="image/png" sizes="32x32" href={icon + "-32.png"} />
+      <link rel="icon" type="image/svg+xml" sizes="any" href={icon + ".svg"} />
+      <link rel="apple-touch-icon" sizes="180x180" href={icon + "-180.png"} />
+      <link rel="manifest" href={dark ? "/brand/jm12/escuro.webmanifest" : "/brand/jm12/claro.webmanifest"} />
+    </>
   );
 }
 
@@ -523,7 +363,6 @@ export function JurisMindMark({
   size = 20,
   variant,
   context,
-  rounded,
   interactive = false,
 }: {
   className?: string;
@@ -532,7 +371,7 @@ export function JurisMindMark({
   variant?: JurisMindVariant | null;
   /** Semantic layout context; resolves to the correct variant automatically. */
   context?: JurisMindContext | null;
-  /** Force rounded corners. Square variants are rounded by default. */
+  /** Mantido por compatibilidade. Os cantos já fazem parte do desenho aprovado. */
   rounded?: boolean;
   /**
    * Adds hover/active/focus affordances (subtle scale + opacity + ring).
@@ -556,40 +395,13 @@ export function JurisMindMark({
     });
   }
 
-  // Override explícito → mantém o PNG legado (compat total).
-  if (explicitVariant) {
-    const isSquare =
-      explicitVariant === "sidebar" ||
-      explicitVariant === "square-navy" ||
-      explicitVariant === "square-white";
-    const shouldRound = rounded ?? isSquare;
-    return (
-      <img
-        src={SOURCES[explicitVariant]}
-        alt="JurisMind AI"
-        width={size}
-        height={size}
-        loading="lazy"
-        draggable={false}
-        className={cn(
-          "block shrink-0 select-none align-middle",
-          isSquare ? "object-cover" : "object-contain",
-          shouldRound && JURISMIND_ROUND_CLASS,
-          interactive && INTERACTIVE_CLASS,
-          className,
-        )}
-        style={{ width: size, height: size }}
-      />
-    );
-  }
-
   const contextIsValid = isJurisMindContext(context);
   const safeContext: JurisMindContext = contextIsValid
     ? (context as JurisMindContext)
     : DEFAULT_JURISMIND_CONTEXT;
 
   // Consumidor passou `context`, mas fora da união → telemetria.
-  if (context != null && !contextIsValid) {
+  if (!explicitVariant && context != null && !contextIsValid) {
     reportMarkFallback({
       reason: "invalid-context",
       received: context,
@@ -598,79 +410,20 @@ export function JurisMindMark({
     });
   }
 
-  const composition = CONTEXT_COMPOSITION[safeContext];
-
-  if (composition.kind === "glyph") {
-    const shouldRound = rounded ?? false;
-    return (
-      <img
-        src={SOURCES[composition.tone === "navy" ? "glyph-navy" : "glyph-white"]}
-        alt="JurisMind AI"
-        width={size}
-        height={size}
-        loading="lazy"
-        draggable={false}
-        className={cn(
-          "block shrink-0 select-none align-middle object-contain",
-          shouldRound && JURISMIND_ROUND_CLASS,
-          interactive && INTERACTIVE_CLASS,
-          className,
-        )}
-        style={{ width: size, height: size }}
-      />
-    );
-  }
-
-  if (composition.kind === "glyph-theme-aware") {
-    const shouldRound = rounded ?? false;
-    return (
-      <span
-        className={cn(
-          "inline-flex shrink-0 select-none align-middle",
-          shouldRound && JURISMIND_ROUND_CLASS,
-          interactive && INTERACTIVE_CLASS,
-          className,
-        )}
-        style={{ width: size, height: size }}
-      >
-        <span className="contents dark:hidden">
-          <img
-            src={SOURCES["glyph-navy"]}
-            alt="JurisMind AI"
-            width={size}
-            height={size}
-            loading="lazy"
-            draggable={false}
-            className="block object-contain select-none"
-            style={{ width: size, height: size }}
-          />
-        </span>
-        <span className="contents hidden dark:inline">
-          <img
-            src={SOURCES["glyph-white"]}
-            alt="JurisMind AI"
-            width={size}
-            height={size}
-            loading="lazy"
-            draggable={false}
-            className="block object-contain select-none"
-            style={{ width: size, height: size }}
-          />
-        </span>
-      </span>
-    );
-  }
-
+  const { resolved } = useTheme();
+  const onDark = explicitVariant
+    ? explicitVariant === "square-white" || explicitVariant === "glyph-white" || explicitVariant === "sidebar"
+    : safeContext === "inline-dark" || safeContext === "chip-dark" ||
+      (safeContext !== "inline-light" && resolved === "dark");
   return (
-    <BrandSquare
-      size={size}
-      rounded={rounded ?? true}
-      interactive={interactive}
-      className={className}
-      themeAware={composition.kind === "square-token-theme-aware"}
-      tone={composition.kind === "square-token" ? composition.tone : undefined}
+    <img
+      src={BRAND + (onDark ? "-icone-escuro.svg" : "-icone.svg")}
+      alt="JurisMind AI"
+      width={size}
+      height={size}
+      draggable={false}
+      className={cn("block shrink-0 select-none object-contain", interactive && INTERACTIVE_CLASS, className)}
+      style={{ width: size, height: size }}
     />
   );
 }
-
-

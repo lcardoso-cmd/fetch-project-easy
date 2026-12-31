@@ -1,3 +1,4 @@
+import { JurisMindMark, JURISMIND_CONTEXT } from "@/components/brand/jurismind-mark";
 import { useState, useRef } from "react";
 import { DEMO_CASES } from "@/lib/marketing/pitch-content";
 
@@ -56,7 +57,7 @@ export function ProcessAgentDemo({ onAnalysis }: { onAnalysis: () => void }) {
             )}
             <p className="query">{question}</p>
             <div className="agentline">
-              <img alt="" width={23} height={23} src="/favicon.png" />
+              <JurisMindMark size={23} context={JURISMIND_CONTEXT.chat} />
               JurisMind
             </div>
             <p className="answer">

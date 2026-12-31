@@ -1,3 +1,4 @@
+import { JurisMindLogo } from "@/components/brand/jurismind-mark";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { readUpdate } from "@/lib/analysis/board.functions";
@@ -55,7 +56,7 @@ function PublicUpdate() {
   }, []);
   return (
     <main className="mx-auto max-w-2xl px-6 py-12">
-      <div className="border-b pb-5 font-semibold">JurisMind AI</div>
+      <div className="border-b pb-5 font-semibold"><JurisMindLogo /></div>
       <h1 className="mt-10 text-3xl">Atualização do escritório</h1>
       {result ? (
         <>

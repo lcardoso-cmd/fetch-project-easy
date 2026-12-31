@@ -4,7 +4,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { JurisMindMark, JURISMIND_CONTEXT } from "@/components/brand/jurismind-mark";
+import { JurisMindLogo } from "@/components/brand/jurismind-mark";
 import { IconBox } from "@/components/ui/icon-box";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -503,7 +503,7 @@ function AuthPage() {
         <div className="w-full max-w-[410px] space-y-6">
           <div className="text-left">
             <div className="mb-7 flex items-center gap-2.5 text-[17px] font-semibold tracking-tight text-[var(--ink)]">
-              <JurisMindMark size={32} context={JURISMIND_CONTEXT.header} /> JurisMind AI
+              <JurisMindLogo height={44} />
             </div>
             <h1 className="text-page-title text-[var(--ink)]">
               Acessar minha conta

@@ -12,7 +12,7 @@ import {
   Layers,
   AlertTriangle,
 } from "lucide-react";
-import { JurisMindMark, JURISMIND_CONTEXT } from "@/components/brand/jurismind-mark";
+import { JurisMindLogo } from "@/components/brand/jurismind-mark";
 import { PITCH } from "@/lib/marketing/pitch-content";
 
 const SITE = "https://jurismind.b2bconsulting.com.br";
@@ -71,8 +71,7 @@ function GuidePage() {
       <header className="border-b bg-card">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4">
           <Link to="/" className="flex items-center gap-2">
-            <JurisMindMark size={28} context={JURISMIND_CONTEXT.inline} />
-            <span className="font-sans text-base font-semibold text-foreground">JurisMind AI</span>
+            <JurisMindLogo height={36} />
           </Link>
           <Button asChild variant="outline" size="sm">
             <Link to="/entrar" search={{ origem: "guia_peticoes" }}>
@@ -330,8 +329,7 @@ function GuidePage() {
       <footer className="border-t bg-card">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 py-6 md:flex-row">
           <div className="flex items-center gap-2">
-            <JurisMindMark size={24} context={JURISMIND_CONTEXT.inline} />
-            <span className="font-sans text-base font-semibold text-foreground">JurisMind AI</span>
+            <JurisMindLogo height={32} />
           </div>
           <div className="flex flex-wrap items-center justify-center gap-4 text-sm text-muted-foreground">
             <Link to="/" className="hover:text-foreground">

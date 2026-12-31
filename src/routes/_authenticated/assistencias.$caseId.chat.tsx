@@ -1,8 +1,9 @@
+import { JurisMindMark, JURISMIND_CONTEXT } from "@/components/brand/jurismind-mark";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, BrainCircuit, History } from "lucide-react";
+import { ArrowLeft, History } from "lucide-react";
 import { z } from "zod";
 
 import { getCase } from "@/lib/cases.functions";
@@ -147,7 +148,7 @@ function CaseChatFullPage() {
           </Link>
         </Button>
         <div className="flex min-w-0 flex-1 items-center gap-2">
-          <BrainCircuit className="h-5 w-5 shrink-0 text-primary" />
+          <JurisMindMark size={22} context={JURISMIND_CONTEXT.chat} />
           <p className="truncate font-semibold">
             JurisMind AI — {caseData.title}
           </p>
