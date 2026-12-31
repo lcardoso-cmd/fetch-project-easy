@@ -10,7 +10,7 @@ type Props = {
   brand: string; logo: string; home: Entry; access: Entry;
   desktop: (Entry | Group)[]; heading: string; mobile: Entry[]; highlight?: Entry; secondary: Entry[];
   storage: string; initial?: Appearance; onTheme?: (value: Appearance) => void;
-  overlap?: boolean; institutional?: boolean; skip?: string; route?: string;
+  overlap?: boolean; institutional?: boolean; publicPath?: string; skip?: string; route?: string;
 };
 
 const themes = [
@@ -109,7 +109,7 @@ export function PublicHeader(props: Props) {
     close();
     if (panel === "share") return;
     const page = new URL("/", institutional ? "https://www.b2bconsulting.com.br" : location.origin);
-    if (institutional) {
+    if (institutional || props.publicPath === location.pathname) {
       page.pathname = location.pathname;
       const id = location.hash.slice(1);
       if (/^[\w-]+$/.test(id) && document.getElementById(id)) page.hash = id;

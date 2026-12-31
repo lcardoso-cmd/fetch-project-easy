@@ -1,3 +1,4 @@
+import { ArticleHeader } from "@/components/JurisHeader";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import {
@@ -68,18 +69,7 @@ export const Route = createFileRoute("/guia/automatizar-peticoes-juridicas-ia")(
 function GuidePage() {
   return (
     <div className="min-h-screen bg-background">
-      <header className="border-b bg-card">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4">
-          <Link to="/" className="flex items-center gap-2">
-            <JurisMindLogo height={36} />
-          </Link>
-          <Button asChild variant="outline" size="sm">
-            <Link to="/entrar" search={{ origem: "guia_peticoes" }}>
-              Entrar
-            </Link>
-          </Button>
-        </div>
-      </header>
+      <ArticleHeader path="/guia/automatizar-peticoes-juridicas-ia" />
 
       <main>
         {/* Hero */}

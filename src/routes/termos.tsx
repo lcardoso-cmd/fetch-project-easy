@@ -1,3 +1,4 @@
+import { ArticleHeader } from "@/components/JurisHeader";
 import { createFileRoute, Link } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/termos")({
@@ -26,6 +27,7 @@ export const Route = createFileRoute("/termos")({
 function TermsPage() {
   return (
     <div className="min-h-screen bg-background">
+      <ArticleHeader path="/termos" />
       <div className="mx-auto max-w-3xl px-4 py-16">
         <Link to="/" className="text-sm text-muted-foreground hover:text-foreground">
           ← Voltar à página inicial

@@ -1,3 +1,4 @@
+import { ArticleHeader } from "@/components/JurisHeader";
 import { createFileRoute, Link } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/privacidade")({
@@ -25,6 +26,7 @@ export const Route = createFileRoute("/privacidade")({
 function PrivacyPage() {
   return (
     <div className="min-h-screen bg-background">
+      <ArticleHeader path="/privacidade" />
       <div className="mx-auto max-w-3xl px-4 py-16">
         <Link to="/" className="text-sm text-muted-foreground hover:text-foreground">
           ← Voltar à página inicial
