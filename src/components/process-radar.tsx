@@ -23,6 +23,10 @@ import {
   exactCnj,
   brDate,
   states,
+  djenDateLabel,
+  djenDateNote,
+  djenSourceNote,
+  radarCoverageText,
 } from "@/lib/publications/radar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -293,6 +297,7 @@ function Results({
     );
   const last = pages.at(-1);
   const excluded = pages.reduce((s, p) => s + p.excluded, 0);
+  const partial = hasLocal || !!q.error || !!q.hasNextPage || !!remotePages.at(-1)?.more;
   return (
     <section className="min-w-0 space-y-5">
       <div className="flex flex-wrap items-end gap-3 border-b pb-5">
@@ -310,7 +315,7 @@ function Results({
         </div>
         <div className="grid w-full grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)] items-end gap-2 sm:flex sm:w-auto">
           <div className="min-w-0 space-y-1.5">
-            <Label htmlFor="radar-days">Período</Label>
+            <Label htmlFor="radar-days">Período de disponibilização</Label>
             <select
               className={selectStyle}
               id="radar-days"
@@ -331,7 +336,7 @@ function Results({
             </select>
           </div>
           <div className="min-w-0 space-y-1.5">
-            <Label htmlFor="radar-date">Até</Label>
+            <Label htmlFor="radar-date">Disponibilização até</Label>
             <Input
               id="radar-date"
               className="h-11 w-full min-w-0 max-w-full px-2 text-base sm:text-sm"
@@ -360,6 +365,7 @@ function Results({
           </Button>
         </div>
       </div>
+      <p className="text-sm leading-relaxed text-muted-foreground">{djenDateNote}</p>
       {!enabled ? (
         <p role="alert">Escolha uma data válida até hoje.</p>
       ) : q.isLoading ? (
@@ -473,7 +479,7 @@ function Results({
                 {groups.length === 1 ? "processo localizado" : "processos localizados"}
               </h2>
               <p className="mt-1 text-sm text-muted-foreground">
-                {formatDate(last.range.start)} a {formatDate(last.range.end)} ·{" "}
+                {djenDateLabel}: {formatDate(last.range.start)} a {formatDate(last.range.end)} ·{" "}
                 {hasLocal ? "Última leitura local às" : "Consulta às"}{" "}
                 {new Date(last.checkedAt).toLocaleTimeString("pt-BR", {
                   timeZone: "America/Sao_Paulo",
@@ -495,6 +501,7 @@ function Results({
               </div>
             )}
           </div>
+          <p className="text-sm leading-relaxed text-muted-foreground">{radarCoverageText(partial)}</p>
           {groups.length > 0 && cases.isSuccess && (
             <div className="flex flex-wrap items-center gap-3 text-sm">
               <select
@@ -520,31 +527,14 @@ function Results({
                 disabled={!shown.length}
                 onClick={async () => {
                   try {
-                    const XLSX = await import("xlsx");
-                    const wb = XLSX.utils.book_new();
-                    XLSX.utils.book_append_sheet(
-                      wb,
-                      XLSX.utils.json_to_sheet(
-                        shown.map((g) => ({
-                          Processo: displayCnj(g.cnj),
-                          Tribunal: g.latest.tribunal,
-                          Órgão: g.latest.orgao,
-                          Data: g.latest.date,
-                          Publicações: g.notices.length,
-                          OAB: g.confirmed ? "Confirmada" : "Conferir",
-                          Cadastro: existing.has(g.cnj) ? "Existente" : "Novo",
-                          Origem: [
-                            ...new Set(
-                              g.notices.flatMap((n) => [
-                                ...(provenances.get(radarNoticeKey(n)) ?? []),
-                              ]),
-                            ),
-                          ].join(" | "),
-                        })),
-                      ),
-                      "Radar",
-                    );
-                    XLSX.writeFile(wb, "Radar-OAB.xlsx");
+                    const { writeRadarWorkbook } = await import("@/lib/publications/radar-export");
+                    writeRadarWorkbook({
+                      groups: shown,
+                      existing,
+                      provenances,
+                      range: last.range,
+                      partial,
+                    });
                   } catch {
                     setImportError("Falha ao gerar planilha do Radar.");
                   }
@@ -569,6 +559,7 @@ function Results({
                   : "O DJEN não retornou publicações para esta OAB no período. Experimente outra data."}
             </p>
           )}
+          {shown.length > 0 && <p className="text-sm text-muted-foreground">{djenSourceNote}</p>}
           <div className="divide-y rounded-xl bg-card">
             {shown.map(({ cnj, latest, notices, confirmed }) => {
               const id = existing.get(cnj);
@@ -580,7 +571,7 @@ function Results({
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0">
                       <p className="text-xs font-medium text-muted-foreground">
-                        {latest.tribunal} · {formatDate(latest.date)}
+                        {latest.tribunal} · {djenDateLabel}: {formatDate(latest.date)}
                       </p>
                       <h3 className="mt-1 text-base font-semibold tabular-nums">
                         {displayCnj(cnj)}
@@ -627,7 +618,7 @@ function Results({
                     {notices.map((n) => (
                       <div key={n.id} className="space-y-2 border-t py-3 text-sm leading-relaxed">
                         <p className="font-medium">
-                          {formatDate(n.date)} · {n.kind}
+                          {djenDateLabel}: {formatDate(n.date)} · {n.kind}
                         </p>
                         <p className="text-xs text-muted-foreground">
                           {[...(provenances.get(radarNoticeKey(n)) ?? [])].join(" · ")}
@@ -636,15 +627,17 @@ function Results({
                           {n.snippet}
                           {n.snippet.length === 600 ? "…" : ""}
                         </p>
-                        {n.link && (
+                        {n.link ? (
                           <a
                             target="_blank"
                             rel="noopener noreferrer"
                             href={n.link}
                             className="inline-flex items-center gap-2 underline underline-offset-4"
                           >
-                            Abrir fonte oficial <ExternalLink size={14} />
+                            Consultar fonte indicada <ExternalLink size={14} />
                           </a>
+                        ) : (
+                          <p className="text-xs text-muted-foreground">Sem link individual informado; confira a comunicação no DJEN.</p>
                         )}
                       </div>
                     ))}
