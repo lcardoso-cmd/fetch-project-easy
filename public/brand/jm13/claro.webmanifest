@@ -8,16 +8,22 @@
   "display": "standalone",
   "icons": [
     {
-      "src": "/brand/jm12/jurismind-ai-icone-192.png",
+      "src": "/brand/jm13/jurismind-ai-icone-claro-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/brand/jm12/jurismind-ai-icone-512.png",
+      "src": "/brand/jm13/jurismind-ai-icone-claro-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
+    },
+    {
+      "src": "/brand/jm13/jurismind-ai-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }

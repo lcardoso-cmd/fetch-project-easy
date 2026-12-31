@@ -2,7 +2,7 @@ import { useTheme } from "@/hooks/use-theme";
 import { cn } from "@/lib/utils";
 import { z } from "zod";
 
-const BRAND = "/brand/jm12/jurismind-ai";
+const BRAND = "/brand/jm13/jurismind-ai";
 
 /** Identificadores públicos mantidos para os consumidores do componente. */
 export const JURISMIND_VARIANTS = [
@@ -348,12 +348,14 @@ export function JurisMindIcons() {
   const { resolved } = useTheme();
   const dark = resolved === "dark";
   const icon = BRAND + (dark ? "-icone-escuro" : "-icone");
+  const png = dark ? icon : icon + "-claro";
   return (
     <>
-      <link rel="icon" type="image/png" sizes="32x32" href={icon + "-32.png"} />
+      <link rel="icon" type="image/png" sizes="32x32" href={png + "-32.png"} />
+      <link rel="icon" type="image/png" sizes="48x48" href={png + "-48.png"} />
       <link rel="icon" type="image/svg+xml" sizes="any" href={icon + ".svg"} />
-      <link rel="apple-touch-icon" sizes="180x180" href={icon + "-180.png"} />
-      <link rel="manifest" href={dark ? "/brand/jm12/escuro.webmanifest" : "/brand/jm12/claro.webmanifest"} />
+      <link rel="apple-touch-icon" sizes="180x180" href={png + "-180.png"} />
+      <link rel="manifest" href={dark ? "/brand/jm13/escuro.webmanifest" : "/brand/jm13/claro.webmanifest"} />
     </>
   );
 }

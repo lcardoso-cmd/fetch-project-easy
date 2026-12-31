@@ -106,7 +106,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
               "@type": "Organization",
               name: "JurisMind AI",
               url: "https://jurismind.b2bconsulting.com.br",
-              logo: "https://jurismind.b2bconsulting.com.br/brand/jm12/jurismind-ai-logo-claro.svg",
+              logo: "https://jurismind.b2bconsulting.com.br/brand/jm13/jurismind-ai-logo-claro.svg",
               sameAs: ["https://jurismind.b2bconsulting.com.br"],
             },
             {
