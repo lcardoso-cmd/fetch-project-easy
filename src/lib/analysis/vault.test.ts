@@ -106,14 +106,21 @@ describe("Acesso ao quadro e portal", () => {
     expect(files.size).toBe(0);
   });
   it("não inclui análises de fontes não selecionadas na memória", () => {
+    const sources = [
+      { id: "1", document: "a", name: "Autos.pdf", page: 2, local: 2, folio: 12, place: "", text: "Valor documentado" },
+      { id: "2", document: "b", name: "Pagamento.pdf", page: 3, local: 3, folio: null, place: "", text: "Comprovante" },
+    ];
     const record = {
       kind: "Fato",
       conclusion: "Confirmado",
       review: { decision: "Aprovado" },
-      sources: [{ document: "a" }, { document: "b" }],
+      sources,
     };
     const b = { ...blank(), items: [record as never] };
-    expect(agentMemory(b, ["a"])).toEqual([]);
-    expect(agentMemory(b, ["a", "b"])).toHaveLength(1);
+    expect(agentMemory(b, ["a"], sources)).toEqual([]);
+    expect(agentMemory(b, ["a", "b"], sources)).toHaveLength(1);
+    expect(agentMemory(b, ["a", "b"], [sources[0]])).toEqual([]);
+    expect(agentMemory(b, ["a", "b"], [{ ...sources[0], folio: 99 }, sources[1]])).toEqual([]);
+    expect(agentMemory({ ...b, internal: ["b"] }, ["a", "b"], sources)).toEqual([]);
   });
 });

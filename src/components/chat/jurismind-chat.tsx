@@ -1478,7 +1478,7 @@ export function JurisMindChat({
         body: JSON.stringify({
           case_id: caseId,
           question: q || "Analise as imagens enviadas.",
-          selected_doc_ids: selected.length ? selected : undefined,
+          selected_doc_ids: selected,
           images: sentImages.length ? sentImages : undefined,
           model_tier: modelTier,
           thread_id: threadId ?? undefined,
@@ -1963,7 +1963,7 @@ export function JurisMindChat({
                 <span className="hidden sm:inline">
                   {selectedDocIds.size > 0
                     ? `${selectedDocIds.size} de ${readyDocs.length} ${selectedDocIds.size === 1 ? "selecionado" : "selecionados"}`
-                    : `${readyDocs.length} ${readyDocs.length === 1 ? "documento" : "documentos"} no caso`}
+                    : "Nenhum documento selecionado"}
                 </span>
               </p>
             </div>

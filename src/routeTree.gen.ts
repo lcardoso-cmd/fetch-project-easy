@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
+import { Route as AcompanhamentoRouteImport } from './routes/acompanhamento'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as EntrarRouteImport } from './routes/entrar'
 import { Route as McpRouteImport } from './routes/mcp'
@@ -125,6 +126,11 @@ const IndexRoute = IndexRouteImport.update({
 } as any)
 const AuthenticatedRoute = AuthenticatedRouteImport.update({
   id: '/_authenticated',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AcompanhamentoRoute = AcompanhamentoRouteImport.update({
+  id: '/acompanhamento',
+  path: '/acompanhamento',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthRoute = AuthRouteImport.update({
@@ -718,6 +724,7 @@ const ApiPublicProposalShareTokenRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/acompanhamento': typeof AcompanhamentoRoute
   '/auth': typeof AuthRoute
   '/entrar': typeof EntrarRoute
   '/mcp': typeof McpRoute
@@ -827,6 +834,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/acompanhamento': typeof AcompanhamentoRoute
   '/auth': typeof AuthRoute
   '/entrar': typeof EntrarRoute
   '/mcp': typeof McpRoute
@@ -936,6 +944,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteWithChildren
+  '/acompanhamento': typeof AcompanhamentoRoute
   '/auth': typeof AuthRoute
   '/entrar': typeof EntrarRoute
   '/mcp': typeof McpRoute
@@ -1047,6 +1056,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/acompanhamento'
     | '/auth'
     | '/entrar'
     | '/mcp'
@@ -1156,6 +1166,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/acompanhamento'
     | '/auth'
     | '/entrar'
     | '/mcp'
@@ -1264,6 +1275,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/_authenticated'
+    | '/acompanhamento'
     | '/auth'
     | '/entrar'
     | '/mcp'
@@ -1375,6 +1387,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRoute: typeof AuthenticatedRouteWithChildren
+  AcompanhamentoRoute: typeof AcompanhamentoRoute
   AuthRoute: typeof AuthRoute
   EntrarRoute: typeof EntrarRoute
   McpRoute: typeof McpRoute
@@ -1423,6 +1436,13 @@ declare module '@tanstack/react-router' {
       path: ''
       fullPath: '/'
       preLoaderRoute: typeof AuthenticatedRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/acompanhamento': {
+      id: '/acompanhamento'
+      path: '/acompanhamento'
+      fullPath: '/acompanhamento'
+      preLoaderRoute: typeof AcompanhamentoRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/auth': {
@@ -2434,6 +2454,7 @@ const AuthenticatedRouteWithChildren = AuthenticatedRoute._addFileChildren(
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRoute: AuthenticatedRouteWithChildren,
+  AcompanhamentoRoute: AcompanhamentoRoute,
   AuthRoute: AuthRoute,
   EntrarRoute: EntrarRoute,
   McpRoute: McpRoute,

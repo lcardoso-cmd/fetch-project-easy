@@ -64,7 +64,7 @@ function chunks(c: Ctx, id: string) {
     .eq("organization_id", c.organizationId);
 }
 type Chunk = Awaited<ReturnType<typeof chunks>>["data"] extends (infer T)[] | null ? T : never;
-function source(d: Doc, r: Chunk): Source {
+function source(d: Pick<Doc, "id" | "name" | "offset" | "pages">, r: Chunk): Source {
   return {
     id: r.id,
     document: d.id,
@@ -133,7 +133,7 @@ export async function writeBoard(c: Ctx, id: string, revision: number, a: Action
     a.decision === "Aprovado" &&
     book.items
       .find((t) => t.id === a.id)
-      ?.sources.some((t) => !sources.some((s) => s.id === t.id && s.text === t.text))
+      ?.sources.some((t) => !sources.some((s) => sameEvidence(t, s)))
   )
     throw Error("Uma fonte foi alterada. Revise o item antes de aprovar.");
   const next = evolve(book, a, c.userId, docs, sources);
@@ -230,16 +230,27 @@ export async function inspect(c: Ctx, id: string, document: string, start: numbe
     hits: matchImpact(book.items, terms, d.id),
   };
 }
-export function agentMemory(book: Book, active: string[]) {
+// A aprovação é associada ao trecho e à localização exatos. Reindexação,
+// substituição ou alteração da numeração não pode reaproveitar automaticamente a revisão.
+export function sameEvidence(saved: Source, current: Source) {
+  return saved.id === current.id && saved.document === current.document &&
+    saved.name === current.name && saved.page === current.page && saved.local === current.local &&
+    saved.folio === current.folio && saved.place === current.place && saved.text === current.text;
+}
+function memoryCandidates(book: Book, active: string[]) {
   const allowed = new Set(active);
-  return book.items
-    .filter(
-      (i) =>
-        i.review?.decision === "Aprovado" &&
-        i.sources.length &&
-        i.sources.every((s) => allowed.has(s.document)),
-    )
-    .slice(0, 24)
+  return book.items.filter((i) =>
+    i.review?.decision === "Aprovado" && i.sources.length &&
+    i.sources.every((s) => allowed.has(s.document) && !book.internal.includes(s.document)),
+  ).slice(0, 24);
+}
+export function agentMemory(book: Book, active: string[], verified: Source[]) {
+  const current = new Map(verified.map((s) => [s.id, s]));
+  return memoryCandidates(book, active)
+    .filter((i) => i.sources.every((s) => {
+      const t = current.get(s.id);
+      return !!t && sameEvidence(s, t);
+    }))
     .map((i) => ({
       tipo: i.kind,
       assunto: i.title,
@@ -247,4 +258,40 @@ export function agentMemory(book: Book, active: string[]) {
       conclusao: i.conclusion.slice(0, 550),
       fontes: i.sources.map((s) => s.name).slice(0, 3),
     }));
+}
+
+// Somente notas aprovadas que ainda possuem fontes idênticas no índice atual.
+// As consultas são RLS, organização, caso e documento; em falha, sem memória.
+export async function verifiedAgentMemory(c: Ctx, id: string, book: Book, active: string[]) {
+  const candidates = memoryCandidates(book, active);
+  if (!candidates.length) return [];
+  const saved = candidates.flatMap((i) => i.sources);
+  const docIds = [...new Set(saved.map((s) => s.document))];
+  const sourceIds = [...new Set(saved.map((s) => s.id))];
+  const currentDocs = new Map<string, Pick<Doc, "id" | "name" | "offset" | "pages">>();
+  const verified: Source[] = [];
+  // Evita URLs PostgREST excessivas em quadros com muitos vínculos.
+  try {
+    for (let start = 0; start < docIds.length; start += 80) {
+      const batch = docIds.slice(start, start + 80);
+      const { data, error } = await c.supabase.from("documents")
+        .select("id,filename,page_offset,page_count")
+        .eq("organization_id", c.organizationId).eq("case_id", id).in("id", batch);
+      if (error) return [];
+      for (const d of data ?? []) if (batch.includes(d.id))
+        currentDocs.set(d.id, { id: d.id, name: d.filename, offset: d.page_offset, pages: d.page_count });
+    }
+    for (let start = 0; start < sourceIds.length; start += 80) {
+      const batch = sourceIds.slice(start, start + 80);
+      const { data, error } = await chunks(c, id).in("id", batch);
+      if (error) return [];
+      for (const r of data ?? []) {
+        const d = currentDocs.get(r.document_id);
+        if (d && batch.includes(r.id)) verified.push(source(d, r));
+      }
+    }
+  } catch {
+    return [];
+  }
+  return agentMemory(book, active, verified);
 }

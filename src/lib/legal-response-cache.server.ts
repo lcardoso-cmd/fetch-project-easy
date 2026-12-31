@@ -17,7 +17,7 @@ export async function buildLegalCacheKey(input: {
   tier: Tier;
 }): Promise<string> {
   const payload = JSON.stringify({
-    v: 1,
+    v: 2,
     organizationId: input.organizationId,
     caseId: input.caseId,
     q: input.question.trim().replace(/\s+/g, " ").toLocaleLowerCase("pt-BR"),

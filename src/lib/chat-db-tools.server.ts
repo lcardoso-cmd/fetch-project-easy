@@ -1,4 +1,5 @@
 import { isDocUsable, withIndexStatus } from "./documents/usable";
+import { verifiedFolio } from "./rag/provenance";
 // Tools de consulta direta ao banco (dados reais do caso), usadas pelo chat
 // jurídico junto do RAG. Diferente dos trechos recuperados por similaridade,
 // aqui o modelo consulta as tabelas de verdade: documentos, páginas completas,
@@ -50,7 +51,7 @@ export const dbToolDefs: ToolDef[] = [
     function: {
       name: "list_case_documents",
       description:
-        "Lista todos os documentos do caso (inclusive partes de documentos divididos) com status real de leitura, número de páginas e de trechos indexados. Use para saber o que existe no acervo antes de afirmar que algo não consta.",
+        "Lista os documentos do caso dentro da seleção autorizada (inclusive partes de documentos divididos), com status real de leitura, número de páginas e de trechos indexados. Use para saber o que existe no acervo antes de afirmar que algo não consta.",
       parameters: { type: "object", properties: {} },
     },
   },
@@ -59,7 +60,7 @@ export const dbToolDefs: ToolDef[] = [
     function: {
       name: "read_document_pages",
       description:
-        "Lê o TEXTO INTEGRAL indexado de um documento em um intervalo de páginas (numeração original do documento). Use quando precisar do conteúdo completo de uma seção, e não apenas do trecho recuperado.",
+        "Lê o texto indexado de um documento selecionado em um intervalo de páginas (numeração original do documento), sinalizando recortes ou truncamento. Use quando precisar do conteúdo completo de uma seção, e não apenas do trecho recuperado.",
       parameters: {
         type: "object",
         properties: {
@@ -82,7 +83,7 @@ export const dbToolDefs: ToolDef[] = [
     function: {
       name: "search_case_documents",
       description:
-        "Busca literal (termo exato) dentro do texto indexado dos documentos do caso: números de processo, CPF/CNPJ, valores, nomes, datas, cláusulas. Complementa a busca semântica quando o termo precisa ser exato.",
+        "Busca literal (termo exato) dentro do texto indexado dos documentos selecionados do caso: números de processo, CPF/CNPJ, valores, nomes, datas, cláusulas. Complementa a busca semântica quando o termo precisa ser exato.",
       parameters: {
         type: "object",
         properties: {
@@ -161,6 +162,20 @@ const num = (v: unknown, fallback: number, min: number, max: number) => {
   return Math.min(max, Math.max(min, Math.round(n)));
 };
 
+// Calculado pelo servidor a partir do caso, da seleção e das exclusões da análise.
+export type DocumentScope = { metadataIds: readonly string[]; contentIds: readonly string[] };
+export function documentScope(
+  docs: Array<{ id: string }>,
+  selected: Set<string> | null,
+  excluded: readonly string[],
+  active: readonly string[],
+): DocumentScope {
+  const internal = new Set(excluded);
+  const metadataIds = docs.map((d) => d.id).filter((id) => !internal.has(id) && (!selected || selected.has(id)));
+  const permitted = new Set(metadataIds);
+  return { metadataIds, contentIds: active.filter((id) => permitted.has(id)) };
+}
+
 export async function runDbTool(opts: {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   supabase: any;
@@ -170,19 +185,30 @@ export async function runDbTool(opts: {
   threadId?: string | null;
   name: string;
   args: Record<string, unknown>;
+  documentScope: DocumentScope;
 }): Promise<unknown> {
   const { supabase, organizationId, caseId, userId, threadId, name, args } = opts;
+  // Sem escopo explícito, nenhuma ferramenta de documentos consulta o banco.
+  const metadataIds = [...new Set(opts.documentScope?.metadataIds ?? [])];
+  const metadataSet = new Set(metadataIds);
+  const contentIds = [...new Set(opts.documentScope?.contentIds ?? [])].filter((id) => metadataSet.has(id));
+  const contentSet = new Set(contentIds);
+  const documentLabel = "Somente os documentos autorizados na seleção atual; documentos internos e não selecionados ficam fora.";
   const { baseDocumentName } = await import("./documents/naming");
 
   const fetchDocs = async (): Promise<DocRow[]> => {
-    const { data } = await supabase
+    if (!metadataIds.length) return [];
+    const { data, error } = await supabase
       .from("documents")
       .select(
         "id, filename, processing_status, page_count, page_offset, part_index, part_count, split_group_id, file_size, created_at, document_chunks(count)",
       )
+      .eq("organization_id", organizationId)
       .eq("case_id", caseId)
+      .in("id", metadataIds)
       .order("created_at", { ascending: true });
-    return (data ?? []).map(withIndexStatus) as DocRow[];
+    if (error) throw new Error("Não foi possível consultar os documentos selecionados.");
+    return (data ?? []).filter((d: { id: string }) => metadataSet.has(d.id)).map(withIndexStatus) as DocRow[];
   };
 
   if (name === "consult_process_status") {
@@ -201,6 +227,7 @@ export async function runDbTool(opts: {
     const docs = await fetchDocs();
     return {
       total: docs.length,
+      escopo: documentLabel,
       documents: docs.map((d) => ({
         document_id: d.id,
         documento: baseDocumentName(d.filename),
@@ -222,11 +249,7 @@ export async function runDbTool(opts: {
     const failed = docs.filter((d) => d.processing_status.startsWith("error") || ["failed", "empty", "cancelled"].includes(d.processing_status));
     const pending = docs.filter((d) => !ready.includes(d) && !failed.includes(d));
     const nowIso = new Date().toISOString();
-    const [{ count: chunks }, tasks, events, pubs, proposals] = await Promise.all([
-      supabase
-        .from("document_chunks")
-        .select("id", { count: "exact", head: true })
-        .eq("case_id", caseId),
+    const [tasks, events, pubs, proposals] = await Promise.all([
       supabase
         .from("tasks")
         .select("id, title, status, priority, due_date")
@@ -260,13 +283,14 @@ export async function runDbTool(opts: {
     ).length;
     return {
       documentos: {
+        escopo: documentLabel,
         total: docs.length,
         legiveis: ready.length,
         em_processamento: pending.length,
         com_falha: failed.length,
         nomes_base: Array.from(new Set(docs.map((d) => baseDocumentName(d.filename)))),
       },
-      trechos_indexados: chunks ?? 0,
+      trechos_indexados: docs.filter((d) => contentSet.has(d.id)).reduce((n, d) => n + d.indexed_chunks, 0),
       tarefas_abertas: taskRows.length,
       tarefas_atrasadas: overdue,
       proximos_compromissos: events.data ?? [],
@@ -276,7 +300,7 @@ export async function runDbTool(opts: {
   }
 
   if (name === "read_document_pages") {
-    const docs = await fetchDocs();
+    const docs = (await fetchDocs()).filter((d) => contentSet.has(d.id));
     const wanted = args.document_id
       ? docs.filter((d) => d.id === String(args.document_id))
       : args.filename_contains
@@ -284,35 +308,48 @@ export async function runDbTool(opts: {
             d.filename.toLowerCase().includes(String(args.filename_contains).toLowerCase()),
           )
         : docs;
-    if (wanted.length === 0) return { error: "Documento não encontrado neste caso." };
+    if (wanted.length === 0) return { error: "Nenhum documento com leitura disponível na seleção atual." };
     const from = args.page_from != null ? num(args.page_from, 1, 1, 100_000) : null;
     const to = args.page_to != null ? num(args.page_to, from ?? 1, 1, 100_000) : null;
 
     const parts: Array<Record<string, unknown>> = [];
     let used = 0;
+    let truncated = wanted.length > 4;
     for (const d of wanted.slice(0, 4)) {
       let q = supabase
         .from("document_chunks")
-        .select("content, page_start, page_end, section_title, chunk_index, source_kind")
+        .select("document_id, content, page_start, page_end, section_title, chunk_index, source_kind, metadata")
+        .eq("organization_id", organizationId)
+        .eq("case_id", caseId)
         .eq("document_id", d.id)
         .order("chunk_index", { ascending: true })
-        .limit(60);
+        .limit(61);
       if (from != null) q = q.gte("page_start", from);
       if (to != null) q = q.lte("page_start", to);
-      const { data } = await q;
-      const rows = (data ?? []) as Array<{
+      const { data, error } = await q;
+      if (error) return { error: "Não foi possível ler os trechos do documento selecionado." };
+      const rows = ((data ?? []) as Array<{
+        document_id: string;
         content: string;
         page_start: number | null;
         section_title: string | null;
         source_kind: string;
-      }>;
+        metadata: unknown;
+      }>).filter((r) => r.document_id === d.id && contentSet.has(r.document_id));
+      if (rows.length > 60) truncated = true;
       const texto: string[] = [];
-      for (const r of rows) {
+      const printed = new Set<number>();
+      for (const r of rows.slice(0, 60)) {
         if (used >= MAX_TEXT_CHARS) break;
-        const head = [r.page_start != null ? `p. ${r.page_start}` : null, r.section_title]
-          .filter(Boolean)
-          .join(" · ");
+        const folio = verifiedFolio(r.metadata);
+        const head = [
+          folio != null ? `fl. ${folio} dos autos` : null,
+          r.page_start != null ? `p. ${r.page_start} do PDF` : null,
+          r.section_title,
+        ].filter(Boolean).join(" · ");
+        if (r.page_start != null) printed.add(r.page_start);
         const body = r.content.slice(0, Math.max(0, MAX_TEXT_CHARS - used));
+        if (body.length !== r.content.length) truncated = true;
         used += body.length;
         texto.push(head ? `[${head}]\n${body}` : body);
       }
@@ -321,29 +358,34 @@ export async function runDbTool(opts: {
         documento: baseDocumentName(d.filename),
         parte: d.part_index,
         status_leitura: d.processing_status,
-        paginas_retornadas: rows.length,
+        paginas_retornadas: printed.size,
+        trechos_retornados: texto.length,
         texto: texto.join("\n\n"),
       });
       if (used >= MAX_TEXT_CHARS) break;
     }
-    return { truncado: used >= MAX_TEXT_CHARS, documentos: parts };
+    return { escopo: documentLabel, truncado: truncated || used >= MAX_TEXT_CHARS, documentos: parts };
   }
 
   if (name === "list_image_pages") {
     const limit = num(args.limit, 40, 1, 200);
     const docs = await fetchDocs();
     const byId = new Map(docs.map((d) => [d.id, d]));
+    if (!docs.length) return { total: 0, escopo: documentLabel, paginas: [] };
     let query = supabase
       .from("document_image_pages")
       .select("document_id, page_number, label, description")
+      .eq("organization_id", organizationId)
       .eq("case_id", caseId)
+      .in("document_id", docs.map((d) => d.id))
       .order("page_number", { ascending: true })
       .limit(limit);
     const docId = String(args.document_id ?? "").trim();
+    if (docId && !byId.has(docId)) return { error: "Documento fora da seleção atual." };
     if (docId) query = query.eq("document_id", docId);
     const contains = String(args.contains ?? "").trim();
     if (contains) {
-      const safe = contains.replace(/[%_,]/g, "");
+      const safe = contains.replace(/[%_,()\\*"]/g, "").slice(0, 200);
       query = query.or(`label.ilike.%${safe}%,description.ilike.%${safe}%`);
     }
     const { data, error } = await query;
@@ -354,11 +396,13 @@ export async function runDbTool(opts: {
       label: string;
       description: string;
     }>;
+    const allowedRows = rows.filter((r) => byId.has(r.document_id) && (!docId || r.document_id === docId));
     return {
-      total: rows.length,
+      total: allowedRows.length,
+      escopo: documentLabel,
       observacao:
         "Estas páginas não têm texto próprio; o tipo foi identificado visualmente. A transcrição completa só é feita quando o usuário pede a leitura da imagem.",
-      paginas: rows.map((r) => {
+      paginas: allowedRows.map((r) => {
         const d = byId.get(r.document_id);
         return {
           document_id: r.document_id,
@@ -373,16 +417,19 @@ export async function runDbTool(opts: {
   }
 
   if (name === "search_case_documents") {
-    const term = String(args.term ?? "").trim();
+    const term = String(args.term ?? "").trim().slice(0, 200);
     if (!term) return { error: "Informe o termo a localizar." };
     const limit = num(args.limit, 10, 1, 30);
-    const docs = await fetchDocs();
+    const docs = (await fetchDocs()).filter((d) => contentSet.has(d.id));
     const byId = new Map(docs.map((d) => [d.id, d]));
+    if (!docs.length) return { termo: term, ocorrencias: 0, escopo: documentLabel, resultados: [] };
     const { data, error } = await supabase
       .from("document_chunks")
-      .select("document_id, content, page_start, section_title")
+      .select("document_id, content, page_start, section_title, metadata")
+      .eq("organization_id", organizationId)
       .eq("case_id", caseId)
-      .ilike("content", `%${term.replace(/[%_]/g, "")}%`)
+      .in("document_id", docs.map((d) => d.id))
+      .ilike("content", "%" + term.replace(/[\\%_]/g, "\\$&") + "%")
       .limit(limit);
     if (error) return { error: error.message };
     const rows = (data ?? []) as Array<{
@@ -390,11 +437,14 @@ export async function runDbTool(opts: {
       content: string;
       page_start: number | null;
       section_title: string | null;
+      metadata: unknown;
     }>;
+    const allowedRows = rows.filter((r) => byId.has(r.document_id));
     return {
       termo: term,
-      ocorrencias: rows.length,
-      resultados: rows.map((r) => {
+      escopo: documentLabel,
+      ocorrencias: allowedRows.length,
+      resultados: allowedRows.map((r) => {
         const d = byId.get(r.document_id);
         const i = r.content.toLowerCase().indexOf(term.toLowerCase());
         const start = Math.max(0, i - 200);
@@ -403,6 +453,7 @@ export async function runDbTool(opts: {
           documento: d ? baseDocumentName(d.filename) : "documento",
           parte: d?.part_index ?? null,
           pagina: r.page_start,
+          folha_verificada: verifiedFolio(r.metadata),
           secao: r.section_title,
           trecho: r.content.slice(start, start + 600),
         };
@@ -415,6 +466,7 @@ export async function runDbTool(opts: {
     const { data: caseRow } = await supabase
       .from("cases")
       .select("case_number")
+      .eq("organization_id", organizationId)
       .eq("id", caseId)
       .maybeSingle();
     const cnj = (caseRow?.case_number ?? "").replace(/\D/g, "");
