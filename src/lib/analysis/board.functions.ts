@@ -10,6 +10,12 @@ export const getBoard = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) =>
     (await import("./service.server")).loadBoard(context, data.caseId, data.rev),
   );
+export const verifyFinalBoardExport = createServerFn({ method: "POST" })
+  .middleware([auth])
+  .validator(scope.extend({ revision: z.number().int().positive() }))
+  .handler(async ({ data, context }) =>
+    (await import("./service.server")).verifyFinalBoard(context, data.caseId, data.revision),
+  );
 export const changeBoard = createServerFn({ method: "POST" })
   .middleware([auth])
   .validator(scope.extend({ revision: z.number().int().min(0), action }))

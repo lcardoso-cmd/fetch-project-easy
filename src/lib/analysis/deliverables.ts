@@ -4,6 +4,7 @@ import {
   location,
   exposure,
   brl,
+  literalEvidenceChecks,
   type Book,
   type Doc,
   type RecordItem,
@@ -23,6 +24,25 @@ export function issues(book: Book, docs: Doc[]) {
       }),
     ].map((reason) => i.title + " · " + reason),
   );
+}
+// Mesma condição de liberação no servidor e no arquivo Word.
+export function assertFinalExportReady(b: Book, docs: Doc[]) {
+  const incompleteEvidence = b.items.some((i) => {
+    const expected = new Set([...i.refs, ...i.counter]);
+    return (
+      !expected.size ||
+      expected.size !== i.sources.length ||
+      new Set(i.sources.map((s) => s.id)).size !== expected.size ||
+      i.sources.some((s) => !expected.has(s.id))
+    );
+  });
+  if (
+    issues(b, docs).length ||
+    !b.items.length ||
+    incompleteEvidence ||
+    docs.some((d) => !b.internal.includes(d.id) && b.seen[d.id] !== d.version)
+  )
+    throw Error("Há pendências. Use a minuta para revisão.");
 }
 const name = (b: Book) => "JurisMind-Analise-v" + b.revision;
 function refs(i: RecordItem) {
@@ -208,6 +228,21 @@ export async function workbook(b: Book, docs: Doc[]) {
         "Dados não informados. Não equivalem a zero. Confira os totais antes de usar.",
       ],
       ...issues(b, docs).map((t) => ["Conferir", t]),
+      [
+        "Conferência literal",
+        "Valores R$ e datas em trechos vinculados. Coincidência não é confirmação semântica; total derivado pode não constar como literal.",
+      ],
+      ...b.items.flatMap((i) =>
+        literalEvidenceChecks(i).map((c) => [
+          c.status === "literal" ? "Literal localizado" : "Requer conferência",
+          i.title +
+            " · " +
+            c.label +
+            " · " +
+            c.value +
+            (c.locations.length ? " · " + c.locations.join(" | ") : ""),
+        ]),
+      ),
     ],
     [24, 90],
   );
@@ -223,13 +258,7 @@ export async function word(b: Book, title: string, docs: Doc[], approved: boolea
   const p = (text: string) =>
     new Paragraph({ spacing: { after: 130 }, children: [new TextRun({ text, size: 22 })] });
   const notes = issues(b, docs);
-  if (
-    approved &&
-    (notes.length ||
-      !b.items.length ||
-      docs.some((d) => !b.internal.includes(d.id) && b.seen[d.id] !== d.version))
-  )
-    throw Error("Há pendências. Use a minuta para revisão.");
+  if (approved) assertFinalExportReady(b, docs);
   const file = new Document({
     creator: "JurisMind",
     title,

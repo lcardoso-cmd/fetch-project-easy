@@ -179,6 +179,79 @@ export function location(s: Source) {
     .filter(Boolean)
     .join(" · ");
 }
+/** Conferência literal conservadora: não testa nexo, sujeito, período ou
+ * admissibilidade. Um valor calculado pode não aparecer literalmente no trecho.
+ * A ausência é sinal de revisão, nunca prova de inexistência ou divergência.
+ */
+export function literalEvidenceChecks(i: RecordItem) {
+  const linked = new Set([...i.refs, ...i.counter]);
+  const sources = i.sources.filter((s) => linked.has(s.id));
+  const search = (
+    label: string,
+    value: string,
+    eligible: Source[],
+    hasLiteral: (text: string) => boolean,
+  ) => {
+    const matches = eligible.filter((s) => hasLiteral(s.text));
+    return {
+      label,
+      value,
+      status: (matches.length ? "literal" : "review") as "literal" | "review",
+      locations: [...new Set(matches.map(location))],
+    };
+  };
+  const moneyIn = (value: number) => (text: string) => {
+    // Exigir R$ evita tomar número de processo, folha ou quantidade por dinheiro.
+    const values = text.matchAll(/R\$\s*((?:\d{1,3}(?:\.\d{3})+|\d+)(?:,\d{1,2})?)(?!\d|[.,]\d)/gi);
+    for (const match of values) {
+      // Não confundir uma indicação negativa ou débito entre parênteses com valor positivo.
+      const before = text.slice(0, match.index).trimEnd();
+      if (/[-−(]$/.test(before)) continue;
+      try {
+        if (parseMoney(match[1]) === value) return true;
+      } catch {
+        /* formato ambíguo: não confirmar */
+      }
+    }
+    return false;
+  };
+  const dateIn = (iso: string) => (text: string) => {
+    const [year, month, day] = iso.split("-");
+    const candidates =
+      text.match(/(?<!\d)(?:\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}\/\d{4})(?!\d)/g) ?? [];
+    return candidates.some((candidate) => {
+      if (candidate === iso) return true;
+      const parts = candidate.split("/");
+      return (
+        parts.length === 3 &&
+        parts[2] === year &&
+        Number(parts[1]) === Number(month) &&
+        Number(parts[0]) === Number(day)
+      );
+    });
+  };
+  const checks = [];
+  if (i.date)
+    checks.push(search("Data", i.date.split("-").reverse().join("/"), sources, dateIn(i.date)));
+  if (i.kind === "Pedido") {
+    for (const [label, value] of [
+      ["Valor pedido", i.requested],
+      ["Base documentada", i.supported],
+      ["Valor controvertido", i.disputed],
+    ] as const)
+      if (value !== null) checks.push(search(label, brl(value), sources, moneyIn(value)));
+    for (const p of i.payments)
+      checks.push(
+        search(
+          "Baixa " + p.ref,
+          brl(p.amount),
+          sources.filter((s) => s.id === p.source),
+          moneyIn(p.amount),
+        ),
+      );
+  }
+  return checks;
+}
 const norm = (s: string) =>
   s
     .normalize("NFD")

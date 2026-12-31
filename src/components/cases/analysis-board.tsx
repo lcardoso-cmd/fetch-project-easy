@@ -15,11 +15,11 @@ import {
   type Action,
   type RecordItem,
 } from "@/lib/analysis/core";
-import { getBoard, changeBoard } from "@/lib/analysis/board.functions";
+import { getBoard, changeBoard, verifyFinalBoardExport } from "@/lib/analysis/board.functions";
 import { createTask } from "@/lib/tasks.functions";
 import { issues, word, exportXlsx } from "@/lib/analysis/deliverables";
 import { Editor, Evidence, errorText } from "./analysis-editor";
-import { Inspection, Review, ClientPanel } from "./analysis-panels";
+import { Inspection, Review, ClientPanel, LiteralEvidence } from "./analysis-panels";
 import "./analysis.css";
 type Props = {
   caseId: string;
@@ -201,7 +201,10 @@ export function Desk({
     wait(true);
     try {
       if (which === "xlsx") await exportXlsx(b, docs);
-      else await word(b, title, docs, which === "final");
+      else if (which === "final") {
+        const current = await verifyFinalBoardExport({ data: { caseId, revision: b.revision } });
+        await word(current.book, title, current.docs, true);
+      } else await word(b, title, docs, false);
     } catch (e) {
       toast.error(errorText(e));
     } finally {
@@ -247,6 +250,7 @@ export function Desk({
           <b>{i.person}</b>
         </p>
       )}
+      <LiteralEvidence i={i} />
       {[i.position, i.opposing, i.conclusion].map((v, n) =>
         v ? (
           <p key={n}>

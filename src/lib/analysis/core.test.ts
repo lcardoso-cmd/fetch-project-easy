@@ -7,6 +7,7 @@ import {
   evolve,
   validate,
   matchImpact,
+  literalEvidenceChecks,
   exposure,
   duplicate,
   balance,
@@ -159,5 +160,36 @@ describe("Análise do processo", () => {
     expect(x.Sheets.Fontes.D2.v).toBe(doc.name);
     expect(x.Sheets.Fontes.E2.v).toBe(2);
     expect(x.Sheets.Baixas.D3.v).toBe(25);
+  });
+});
+
+describe("Conferência literal — nunca é aprovação documental", () => {
+  it("compara moeda e data somente aos trechos vinculados, mantendo valores derivados para conferência", () => {
+    const item = { ...save(blank()).items[0], date: "2026-07-05" };
+    const primary = { ...ref, text: "Em 5/7/2026 consta R$ 130,00 e R$ 60,00; documento nº 100." };
+    const unrelated = { ...ref, id: id(), text: "R$ 100,00 e R$ 25,00" };
+    const checks = literalEvidenceChecks({ ...item, sources: [primary, unrelated] });
+    expect(checks.map((c) => [c.label, c.status])).toEqual([
+      ["Data", "literal"],
+      ["Valor pedido", "literal"],
+      ["Base documentada", "review"],
+      ["Baixa OP-1", "literal"],
+      ["Baixa OP-2", "review"],
+    ]);
+    expect(checks[1].locations).toContain("Medição.pdf · p. 2");
+    expect(checks[2].locations).toEqual([]);
+  });
+  it("não confunde pagamento com moeda sem vínculo nem com valor negativo", () => {
+    const saved = save(blank()).items[0],
+      other = { ...ref, id: id(), text: "R$ 60,00" };
+    const primary = { ...ref, text: "-R$ 60,00, - R$ 60,00, (R$ 60,00), R$ 25,001; 6000; R$ 130." };
+    const checks = literalEvidenceChecks({
+      ...saved,
+      counter: [other.id],
+      sources: [primary, other],
+    });
+    expect(checks.find((c) => c.label === "Baixa OP-1")?.status).toBe("review");
+    expect(checks.find((c) => c.label === "Baixa OP-2")?.status).toBe("review");
+    expect(checks.find((c) => c.label === "Valor pedido")?.status).toBe("literal");
   });
 });

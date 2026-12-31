@@ -12,6 +12,7 @@ import {
   type Book,
 } from "./core";
 import { verifiedFolio, pageWithinFile } from "../rag/provenance";
+import { assertFinalExportReady } from "./deliverables";
 type Ctx = { supabase: SupabaseClient<Database>; organizationId: string; userId: string };
 export async function access(c: Ctx, id: string, write = false) {
   const { supabase: db, organizationId: org, userId: user } = c;
@@ -106,6 +107,44 @@ export async function loadBoard(c: Ctx, id: string, rev?: number) {
   if (qs.error) throw Error("Não foi possível conferir os quesitos.");
   return { editor, user: c.userId, book, docs, questions: qs.data };
 }
+// O relatório conferido é uma nova leitura do estado persistido, nunca do cache da tela.
+export async function verifyFinalBoard(c: Ctx, id: string, revision: number) {
+  const { book, docs } = await loadBoard(c, id);
+  const changed = "O acervo ou a revisão mudou. Atualize a análise e confira novamente.";
+  if (book.revision !== revision) throw Error(changed);
+  assertFinalExportReady(book, docs);
+  const evidence = book.items.flatMap((i) => i.sources);
+  const ids = [...new Set(evidence.map((s) => s.id))];
+  const current = new Map<string, Source>();
+  try {
+    for (let start = 0; start < ids.length; start += 80)
+      for (const s of await resolve(c, id, docs, ids.slice(start, start + 80)))
+        current.set(s.id, s);
+  } catch {
+    throw Error("Uma fonte não está mais disponível. Revise o item antes de emitir.");
+  }
+  if (
+    evidence.some((s) => {
+      const t = current.get(s.id);
+      return !t || !sameEvidence(s, t);
+    })
+  )
+    throw Error("Uma fonte foi alterada. Revise o item antes de emitir.");
+  // Evita retornar como conferido um quadro alterado durante a consulta das fontes.
+  const [after, docsAfter] = await Promise.all([
+    latest(base(c.organizationId, id)),
+    inventory(c, id),
+  ]);
+  const signature = (list: Doc[]) =>
+    list
+      .map((d) => d.id + ":" + d.version + ":" + d.status)
+      .sort()
+      .join("|");
+  if (after.revision !== revision || signature(docs) !== signature(docsAfter)) throw Error(changed);
+  assertFinalExportReady(after, docsAfter);
+  return { book: after, docs: docsAfter };
+}
+
 export async function writeBoard(c: Ctx, id: string, revision: number, a: Action) {
   const { root } = await access(c, id, true);
   const [book, docs] = await Promise.all([latest(root), inventory(c, id)]);
@@ -233,24 +272,37 @@ export async function inspect(c: Ctx, id: string, document: string, start: numbe
 // A aprovação é associada ao trecho e à localização exatos. Reindexação,
 // substituição ou alteração da numeração não pode reaproveitar automaticamente a revisão.
 export function sameEvidence(saved: Source, current: Source) {
-  return saved.id === current.id && saved.document === current.document &&
-    saved.name === current.name && saved.page === current.page && saved.local === current.local &&
-    saved.folio === current.folio && saved.place === current.place && saved.text === current.text;
+  return (
+    saved.id === current.id &&
+    saved.document === current.document &&
+    saved.name === current.name &&
+    saved.page === current.page &&
+    saved.local === current.local &&
+    saved.folio === current.folio &&
+    saved.place === current.place &&
+    saved.text === current.text
+  );
 }
 function memoryCandidates(book: Book, active: string[]) {
   const allowed = new Set(active);
-  return book.items.filter((i) =>
-    i.review?.decision === "Aprovado" && i.sources.length &&
-    i.sources.every((s) => allowed.has(s.document) && !book.internal.includes(s.document)),
-  ).slice(0, 24);
+  return book.items
+    .filter(
+      (i) =>
+        i.review?.decision === "Aprovado" &&
+        i.sources.length &&
+        i.sources.every((s) => allowed.has(s.document) && !book.internal.includes(s.document)),
+    )
+    .slice(0, 24);
 }
 export function agentMemory(book: Book, active: string[], verified: Source[]) {
   const current = new Map(verified.map((s) => [s.id, s]));
   return memoryCandidates(book, active)
-    .filter((i) => i.sources.every((s) => {
-      const t = current.get(s.id);
-      return !!t && sameEvidence(s, t);
-    }))
+    .filter((i) =>
+      i.sources.every((s) => {
+        const t = current.get(s.id);
+        return !!t && sameEvidence(s, t);
+      }),
+    )
     .map((i) => ({
       tipo: i.kind,
       assunto: i.title,
@@ -274,12 +326,21 @@ export async function verifiedAgentMemory(c: Ctx, id: string, book: Book, active
   try {
     for (let start = 0; start < docIds.length; start += 80) {
       const batch = docIds.slice(start, start + 80);
-      const { data, error } = await c.supabase.from("documents")
+      const { data, error } = await c.supabase
+        .from("documents")
         .select("id,filename,page_offset,page_count")
-        .eq("organization_id", c.organizationId).eq("case_id", id).in("id", batch);
+        .eq("organization_id", c.organizationId)
+        .eq("case_id", id)
+        .in("id", batch);
       if (error) return [];
-      for (const d of data ?? []) if (batch.includes(d.id))
-        currentDocs.set(d.id, { id: d.id, name: d.filename, offset: d.page_offset, pages: d.page_count });
+      for (const d of data ?? [])
+        if (batch.includes(d.id))
+          currentDocs.set(d.id, {
+            id: d.id,
+            name: d.filename,
+            offset: d.page_offset,
+            pages: d.page_count,
+          });
     }
     for (let start = 0; start < sourceIds.length; start += 80) {
       const batch = sourceIds.slice(start, start + 80);

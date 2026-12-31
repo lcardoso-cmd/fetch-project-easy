@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { inspectFile, shareBoard } from "@/lib/analysis/board.functions";
 import {
   duplicate,
+  literalEvidenceChecks,
   related,
   type Doc,
   type Book,
@@ -181,6 +182,36 @@ export function Inspection({
     </div>
   );
 }
+export function LiteralEvidence({ i }: { i: RecordItem }) {
+  const checks = literalEvidenceChecks(i);
+  if (!checks.length) return null;
+  return (
+    <details className="ja-box">
+      <summary>
+        Conferência literal · {checks.filter((c) => c.status === "review").length} para conferir
+      </summary>
+      <small>
+        Compara apenas valores R$ explícitos e datas nos trechos associados. Coincidência literal
+        não comprova o contexto, período ou titularidade; totais calculados podem não constar
+        literalmente.
+      </small>
+      <ul className="mt-2 space-y-2">
+        {checks.map((c, index) => (
+          <li key={index}>
+            <b>
+              {c.label} · {c.value}
+            </b>
+            <br />
+            {c.status === "literal"
+              ? `Localizado literalmente · ${c.locations.join(" | ")}`
+              : "Requer conferência · literal não localizado nos trechos vinculados. Verifique a fonte ou o cálculo."}
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
 export function Review({
   i,
   user,
@@ -202,6 +233,7 @@ export function Review({
       {i.sources.map((s) => (
         <Evidence key={s.id} s={s} />
       ))}
+      <LiteralEvidence i={i} />
       {i.review && (
         <p>
           {i.review.decision} · {i.review.note} · {new Date(i.review.at).toLocaleString("pt-BR")}
