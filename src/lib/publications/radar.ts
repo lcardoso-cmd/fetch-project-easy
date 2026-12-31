@@ -169,3 +169,15 @@ export function groupNotices(items: RadarItem[]) {
     confirmed: notices.some((r) => r.confirmed),
   }));
 }
+
+/** O Radar preserva data_disponibilizacao; não deduz publicação ou prazos. */
+export const djenDateLabel = "Disponibilização no DJEN";
+export const djenDateNote =
+  "A data exibida é de disponibilização no DJEN, não a data legal da publicação nem o início de um prazo processual. O Radar não calcula prazos (Lei nº 11.419/2006, art. 4º, §§ 3º e 4º).";
+export const djenSourceNote =
+  "O link indicado pela fonte, quando disponível, não comprova conferência da comunicação. Arquivos locais não são certificados pelo Radar.";
+export function radarCoverageText(partial: boolean) {
+  return partial
+    ? "Cobertura parcial ou não demonstrada. Não é possível assegurar cobertura integral ou atualidade."
+    : "Resultados retornados pela consulta. A cobertura integral e a atualidade não são certificadas.";
+}
