@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { parseOab, period, toRadarItem } from "./radar";
+import { parseOab, period, radarNoticeKey, toRadarItem } from "./radar";
 
 const str = z
   .string()
@@ -28,7 +28,13 @@ const notice = z.object({
     .nullish()
     .transform((v) => v ?? undefined),
 });
-const envelope = z.object({ items: z.array(z.unknown()).max(1000), status: str, count: num });
+const envelope = z.object({
+  items: z.array(z.unknown()).max(1000),
+  status: str,
+  count: num,
+  pagina: z.unknown().optional(),
+  page: z.unknown().optional(),
+});
 
 export function djenQuery(oab: string, days: number, end: string, page: number) {
   const reg = parseOab(oab);
@@ -55,6 +61,14 @@ export function parseDjenPage(
     throw new Error("O DJEN não retornou uma lista válida. Tente outra vez.");
   const { items: rows, count } = result.data;
   const { reg, range, page } = query;
+  // A fonte pode não informar a página no envelope. Não invente uma confirmação
+  // de procedência; a página informada pelo usuário permanece declarada.
+  const declared = [result.data.pagina, result.data.page].filter(
+    (v) =>
+      (typeof v === "number" || typeof v === "string") && /^\d+$/.test(String(v)) && Number(v) > 0,
+  );
+  if (localFile && declared.some((v) => Number(v) !== page))
+    throw new Error("A página informada não corresponde à página declarada no arquivo do DJEN.");
   const items = rows.flatMap((row) => {
     const parsed = notice.safeParse(row);
     if (!parsed.success) return [];
@@ -72,7 +86,71 @@ export function parseDjenPage(
     excluded: rows.length - items.length,
     range,
     checkedAt: new Date().toISOString(),
+    page,
+    pageConfirmedByFile: localFile && declared.length > 0,
   };
+}
+
+export type DjenPage = ReturnType<typeof parseDjenPage>;
+export type LocalDjenPage = { filename: string; result: DjenPage };
+
+function selectionSignature(p: DjenPage) {
+  return JSON.stringify({
+    page: p.page,
+    pageConfirmedByFile: p.pageConfirmedByFile,
+    range: p.range,
+    items: [...p.items].sort((a, b) => radarNoticeKey(a).localeCompare(radarNoticeKey(b))),
+    excluded: p.excluded,
+    total: p.total,
+  });
+}
+
+/** Acrescenta o resultado de um arquivo, não sobrescreve páginas anteriores.
+ * Não presume que a página foi conferida no portal nem que todos os resultados foram obtidos.
+ */
+export function appendLocalDjenPage(previous: LocalDjenPage[], incoming: LocalDjenPage) {
+  if (
+    previous.some(
+      (p) =>
+        p.result.range.start !== incoming.result.range.start ||
+        p.result.range.end !== incoming.result.range.end,
+    )
+  )
+    throw new Error("O arquivo pertence a outro período da consulta.");
+  if (previous.some((p) => selectionSignature(p.result) === selectionSignature(incoming.result))) {
+    return previous;
+  }
+  if (
+    previous.length >= 100 ||
+    previous.reduce((sum, p) => sum + p.result.items.length, incoming.result.items.length) > 10000
+  )
+    throw new Error(
+      "Limite de arquivos ou registros locais por consulta. Exporte ou limpe os resultados.",
+    );
+  return [...previous, { filename: incoming.filename.slice(0, 160), result: incoming.result }];
+}
+
+export function radarProvenance(remote: DjenPage[], local: LocalDjenPage[]) {
+  const sources = new Map<string, Set<string>>();
+  const add = (p: DjenPage, label: string) => {
+    for (const item of p.items) {
+      const key = radarNoticeKey(item);
+      const entries = sources.get(key) ?? new Set<string>();
+      entries.add(label);
+      sources.set(key, entries);
+    }
+  };
+  for (const p of remote) add(p, "DJEN consultado · p. " + p.page);
+  for (const { filename, result } of local)
+    add(
+      result,
+      "Arquivo local " +
+        filename +
+        " · p. " +
+        result.page +
+        (result.pageConfirmedByFile ? " declarada no arquivo" : " informada pelo usuário"),
+    );
+  return sources;
 }
 
 export async function requestDjen(query: ReturnType<typeof djenQuery>, signal?: AbortSignal) {

@@ -141,12 +141,23 @@ export function toRadarItem(
     kind: row.tipoComunicacao ?? "Publicação",
   };
 }
+export const radarNoticeKey = (item: RadarItem) => item.cnj + ":" + item.id;
+
 export function groupNotices(items: RadarItem[]) {
   const groups = new Map<string, RadarItem[]>();
-  const ids = new Set<string>();
-  for (const item of [...items].sort((a, b) => b.date.localeCompare(a.date))) {
-    if (ids.has(item.id)) continue;
-    ids.add(item.id);
+  const unique = new Map<string, RadarItem>();
+  for (const item of items) {
+    const key = radarNoticeKey(item);
+    const previous = unique.get(key);
+    // Não perde a confirmação da OAB quando uma página repetida veio sem os destinatários.
+    if (
+      !previous ||
+      (!previous.confirmed && item.confirmed) ||
+      (previous.confirmed === item.confirmed && item.date > previous.date)
+    )
+      unique.set(key, item);
+  }
+  for (const item of [...unique.values()].sort((a, b) => b.date.localeCompare(a.date))) {
     const notices = groups.get(item.cnj) ?? [];
     notices.push(item);
     groups.set(item.cnj, notices);

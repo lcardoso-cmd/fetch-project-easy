@@ -1,6 +1,15 @@
-import { djenQuery, parseDjenPage } from "./djen-page";
+import { appendLocalDjenPage, djenQuery, parseDjenPage, radarProvenance } from "./djen-page";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { brDate, displayCnj, exactCnj, groupNotices, parseOab, period, toRadarItem } from "./radar";
+import {
+  brDate,
+  displayCnj,
+  exactCnj,
+  groupNotices,
+  parseOab,
+  period,
+  radarNoticeKey,
+  toRadarItem,
+} from "./radar";
 import { findDjenCases } from "./radar.server";
 import { fetchFromDJEN } from "./sources/djen";
 const range = period("2024-03-01", 7),
@@ -99,4 +108,72 @@ it("ao ler um arquivo local aceita apenas publicações da inscrição cadastrad
   expect(page.items.map((i) => i.id)).toEqual(["1"]);
   expect(page.excluded).toBe(4);
   expect(() => parseDjenPage({ items: [], count: 2 }, query)).toThrow(/não enviou/);
+});
+
+describe("Radar: arquivos locais por página", () => {
+  it("acumula páginas sem perder resultados, diferencia página declarada e informada e deduplica", () => {
+    const p1 = parseDjenPage(
+      { items: [row], count: 201, pagina: 1 },
+      djenQuery(reg.key, 7, range.end, 1),
+      true,
+    );
+    const p2 = parseDjenPage(
+      { items: [row, { ...row, id: 2, numero_processo: "1000123-00.2024.0.00.0001" }], count: 201 },
+      djenQuery(reg.key, 7, range.end, 2),
+      true,
+    );
+    const a = appendLocalDjenPage([], { filename: "p1.json", result: p1 });
+    const b = appendLocalDjenPage(a, { filename: "p2.json", result: p2 });
+    expect(a).toHaveLength(1);
+    expect(b).toHaveLength(2);
+    expect(appendLocalDjenPage(b, { filename: "copia-p1.json", result: p1 })).toBe(b);
+    const groups = groupNotices(b.flatMap((p) => p.result.items));
+    expect(groups).toHaveLength(2);
+    expect(groups[0].notices).toHaveLength(1);
+    const prov = radarProvenance([], b);
+    expect([...prov.get(radarNoticeKey(p1.items[0]))!]).toEqual([
+      "Arquivo local p1.json · p. 1 declarada no arquivo",
+      "Arquivo local p2.json · p. 2 informada pelo usuário",
+    ]);
+    expect(p2.more).toBe(true);
+  });
+  it("não aceita uma página de outra declaração nem inventa a página quando ausente", () => {
+    expect(() =>
+      parseDjenPage(
+        { items: [row], count: 201, pagina: 3 },
+        djenQuery(reg.key, 7, range.end, 2),
+        true,
+      ),
+    ).toThrow(/página declarada/);
+    expect(
+      parseDjenPage({ items: [row] }, djenQuery(reg.key, 7, range.end, 2), true),
+    ).toMatchObject({ page: 2, pageConfirmedByFile: false });
+    expect(
+      parseDjenPage(
+        { items: [row], page: { size: 100 } },
+        djenQuery(reg.key, 7, range.end, 2),
+        true,
+      ),
+    ).toMatchObject({ page: 2, pageConfirmedByFile: false });
+  });
+  it("conserva publicações com mesmo ID em processos diferentes e prefere vínculo confirmado", () => {
+    const confirmed = toRadarItem(row, reg, range)!;
+    const uncertain = { ...confirmed, confirmed: false };
+    const another = { ...confirmed, cnj: "1" + confirmed.cnj.slice(1) };
+    const groups = groupNotices([uncertain, confirmed, another]);
+    expect(groups).toHaveLength(2);
+    expect(groups[0].confirmed).toBe(true);
+    expect(groups[0].notices).toHaveLength(1);
+    const live = parseDjenPage({ items: [row] }, djenQuery(reg.key, 7, range.end, 1));
+    const local = parseDjenPage(
+      { items: [row], page: 2 },
+      djenQuery(reg.key, 7, range.end, 2),
+      true,
+    );
+    expect(
+      [...radarProvenance([live], [{ filename: "p2.json", result: local }]).values()][0],
+    ).toEqual(
+      new Set(["DJEN consultado · p. 1", "Arquivo local p2.json · p. 2 declarada no arquivo"]),
+    );
+  });
 });

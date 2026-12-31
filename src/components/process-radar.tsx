@@ -1,5 +1,12 @@
-import { djenQuery, parseDjenPage, requestDjen } from "@/lib/publications/djen-page";
-import { useState } from "react";
+import {
+  appendLocalDjenPage,
+  djenQuery,
+  parseDjenPage,
+  radarProvenance,
+  requestDjen,
+  type LocalDjenPage,
+} from "@/lib/publications/djen-page";
+import { useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useInfiniteQuery, useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -10,6 +17,7 @@ import { getRadarPage, saveRadarOab } from "@/lib/radar.functions";
 import { getCases } from "@/lib/cases.functions";
 import {
   groupNotices,
+  radarNoticeKey,
   parseOab,
   displayCnj,
   exactCnj,
@@ -177,11 +185,15 @@ function Results({
   const enabled = !!date && date <= today && date >= "2020-01-01";
   const [imported, setImported] = useState<{
     key: string;
-    page: ReturnType<typeof parseDjenPage>;
+    pages: LocalDjenPage[];
   } | null>(null);
   const [importError, setImportError] = useState("");
+  const [manualPage, setManualPage] = useState<number | null>(null);
+  const loadingFile = useRef(false);
+  const [fileBusy, setFileBusy] = useState(false);
   const key = registration + "/" + days + "/" + date;
-  const filePage = imported?.key === key ? imported.page : null;
+  const localPages = imported?.key === key ? imported.pages : [];
+  const hasLocal = localPages.length > 0;
   const q = useInfiniteQuery({
     queryKey: ["radar", organization?.id, userId, registration, days, date],
     initialPageParam: 1,
@@ -207,7 +219,11 @@ function Results({
       if (
         pages.length > 1 &&
         last.items.length > 0 &&
-        last.items.every((i) => pages.slice(0, -1).some((p) => p.items.some((t) => t.id === i.id)))
+        last.items.every((i) =>
+          pages
+            .slice(0, -1)
+            .some((p) => p.items.some((t) => radarNoticeKey(t) === radarNoticeKey(i))),
+        )
       )
         return undefined;
       return pages.length + 1;
@@ -217,23 +233,32 @@ function Results({
     retry: false,
     refetchOnWindowFocus: false,
   });
-  const pages = filePage ? [filePage] : (q.data?.pages ?? []);
-  const openFile = async (file: File) => {
+  const remotePages = q.data?.pages ?? [];
+  const pages = [...remotePages, ...localPages.map((p) => p.result)];
+  const provenances = radarProvenance(remotePages, localPages);
+  const chosenPage = manualPage ?? (q.isFetchNextPageError ? remotePages.length + 1 : 1);
+  const openFile = async (file: File, page: number) => {
+    if (loadingFile.current) return;
+    loadingFile.current = true;
+    setFileBusy(true);
     setImportError("");
     try {
       if (file.size > 16 * 1024 * 1024)
         throw new Error("Tente uma consulta com período menor. O arquivo excede 16 MB.");
       const parsed = parseDjenPage(
         JSON.parse((await file.text()).replace(/^\uFEFF/, "")),
-        djenQuery(registration, days, date, 1),
+        djenQuery(registration, days, date, page),
         true,
       );
       if (!parsed.items.length)
         throw new Error(
           "Nenhuma publicação do arquivo confirmou esta OAB e UF no período selecionado.",
         );
+      const next = appendLocalDjenPage(localPages, { filename: file.name, result: parsed });
+      if (next === localPages) throw new Error("Este arquivo já está incluído na consulta.");
       setFilter("");
-      setImported({ key, page: parsed });
+      setImported({ key, pages: next });
+      setManualPage(Math.min(1000, page + 1));
     } catch (error) {
       setImportError(
         error instanceof SyntaxError
@@ -242,17 +267,30 @@ function Results({
             ? error.message
             : "Arquivo inválido.",
       );
+    } finally {
+      loadingFile.current = false;
+      setFileBusy(false);
     }
   };
-  const [mode,setMode]=useState("all");
+  const [mode, setMode] = useState("all");
   const existing = new Map((cases.data ?? []).map((c) => [exactCnj(c.case_number), c.id]));
   const groups = groupNotices(pages.flatMap((p) => p.items));
-  const shown = groups.filter(g=>mode==="all"||(mode==="new"?!existing.has(g.cnj)&&g.confirmed:mode==="known"?existing.has(g.cnj):!g.confirmed)).filter((g) =>
-    [g.cnj, displayCnj(g.cnj), g.latest.tribunal, g.latest.orgao, g.latest.classe]
-      .join(" ")
-      .toLowerCase()
-      .includes(filter.trim().toLowerCase()),
-  );
+  const shown = groups
+    .filter(
+      (g) =>
+        mode === "all" ||
+        (mode === "new"
+          ? !existing.has(g.cnj) && g.confirmed
+          : mode === "known"
+            ? existing.has(g.cnj)
+            : !g.confirmed),
+    )
+    .filter((g) =>
+      [g.cnj, displayCnj(g.cnj), g.latest.tribunal, g.latest.orgao, g.latest.classe]
+        .join(" ")
+        .toLowerCase()
+        .includes(filter.trim().toLowerCase()),
+    );
   const last = pages.at(-1);
   const excluded = pages.reduce((s, p) => s + p.excluded, 0);
   return (
@@ -280,6 +318,7 @@ function Results({
               onChange={(e) => {
                 setFilter("");
                 setImported(null);
+                setManualPage(null);
                 setImportError("");
                 setDays(Number(e.target.value) as 7 | 15 | 30);
               }}
@@ -303,6 +342,7 @@ function Results({
               onChange={(e) => {
                 setFilter("");
                 setImported(null);
+                setManualPage(null);
                 setImportError("");
                 setDate(e.target.value);
               }}
@@ -312,7 +352,6 @@ function Results({
             className="col-span-full h-11"
             disabled={!enabled || q.isFetching}
             onClick={() => {
-              setImported(null);
               setImportError("");
               void q.refetch();
             }}
@@ -328,33 +367,40 @@ function Results({
           <Loader2 className="size-5 animate-spin" /> Consultando o Diário de Justiça…
         </div>
       ) : null}
-      {enabled && q.error && !filePage && (
+      {enabled && q.error && (
         <div className="space-y-3 rounded-lg border bg-card p-4 text-sm">
           <p role="alert">
             {/DJEN/.test(q.error.message)
               ? q.error.message
               : "Não foi possível acessar o DJEN agora."}{" "}
-            {last
-              ? "Os dados abaixo são da última consulta disponível."
-              : "A consulta não foi concluída."}
+            {remotePages.length
+              ? "As páginas já obtidas continuam abaixo."
+              : "A consulta automática não foi concluída."}
           </p>
-          {!/limite|429/.test(q.error.message) && (
-            <>
-              <p>
-                Abra a consulta no site do CNJ, salve o resultado em JSON e selecione o arquivo
-                aqui. A leitura é feita neste dispositivo.
-              </p>
-              <div className="flex flex-wrap items-center gap-3">
+          <p>
+            Se você já possui arquivos JSON originais do DJEN, é possível ler várias páginas no
+            próprio dispositivo. O arquivo não é enviado ao servidor e somente registros que
+            confirmam a sua OAB e UF no período são incluídos.
+          </p>
+          <div className="flex flex-wrap items-end gap-3">
+            <div className="w-36 space-y-1">
+              <Label htmlFor="radar-import-page">Página do arquivo</Label>
+              <Input
+                id="radar-import-page"
+                type="number"
+                min={1}
+                max={1000}
+                value={chosenPage}
+                onChange={(e) => setManualPage(Number(e.target.value))}
+              />
+            </div>
+            {!/limite|429/.test(q.error.message) &&
+              Number.isInteger(chosenPage) &&
+              chosenPage >= 1 &&
+              chosenPage <= 1000 && (
                 <Button asChild variant="outline">
                   <a
-                    href={
-                      djenQuery(
-                        registration,
-                        days,
-                        date,
-                        q.isFetchNextPageError ? pages.length + 1 : 1,
-                      ).url
-                    }
+                    href={djenQuery(registration, days, date, chosenPage).url}
                     target="_blank"
                     rel="noopener noreferrer"
                     referrerPolicy="no-referrer"
@@ -362,36 +408,59 @@ function Results({
                     Abrir consulta no CNJ <ExternalLink />
                   </a>
                 </Button>
-                <label className="relative inline-flex cursor-pointer items-center justify-center rounded-md bg-primary px-4 py-3 font-medium text-primary-foreground focus-within:ring-2">
-                  Ler arquivo do DJEN
-                  <input
-                    aria-label="Ler arquivo do DJEN"
-                    className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-                    type="file"
-                    accept=".json,application/json,text/plain"
-                    onChange={(e) => {
-                      const file = e.target.files?.[0];
-                      e.target.value = "";
-                      if (file) void openFile(file);
-                    }}
-                  />
-                </label>
-              </div>
-              {importError && <p role="alert">{importError}</p>}
-            </>
-          )}
+              )}
+            <label className="relative inline-flex cursor-pointer items-center justify-center rounded-md bg-primary px-4 py-3 font-medium text-primary-foreground focus-within:ring-2">
+              {fileBusy ? "Lendo arquivo…" : "Ler arquivo do DJEN"}
+              <input
+                aria-label="Ler arquivo do DJEN"
+                className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                type="file"
+                accept=".json,application/json,text/plain"
+                disabled={
+                  fileBusy || !Number.isInteger(chosenPage) || chosenPage < 1 || chosenPage > 1000
+                }
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = "";
+                  if (file) void openFile(file, chosenPage);
+                }}
+              />
+            </label>
+          </div>
         </div>
       )}
-      {filePage && (
-        <div
-          role="status"
-          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-4 text-sm"
-        >
+      {importError && (
+        <p className="text-sm" role="alert">
+          {importError}
+        </p>
+      )}
+      {hasLocal && (
+        <div role="status" className="space-y-2 rounded-lg border p-4 text-sm">
           <p>
-            Exibindo apenas o arquivo local. Confira a origem no portal do DJEN antes de cadastrar.
+            {localPages.length} arquivo(s) local(is) · páginas informadas{" "}
+            {[...new Set(localPages.map((p) => p.result.page))].sort((a, b) => a - b).join(", ")}.
+            As publicações importadas complementam as consultas existentes, sem comprovar cobertura
+            integral ou atualidade. Confira as fontes oficiais antes de cadastrar.
           </p>
-          <Button variant="outline" onClick={() => setImported(null)}>
-            Fechar arquivo
+          <details>
+            <summary>Origem dos arquivos</summary>
+            <ul className="mt-2 space-y-1">
+              {localPages.map(({ filename, result }, i) => (
+                <li key={i}>
+                  {filename} · página {result.page}{" "}
+                  {result.pageConfirmedByFile ? "declarada no arquivo" : "informada pelo usuário"}
+                </li>
+              ))}
+            </ul>
+          </details>
+          <Button
+            variant="outline"
+            onClick={() => {
+              setImported(null);
+              setManualPage(null);
+            }}
+          >
+            Limpar arquivos locais
           </Button>
         </div>
       )}
@@ -405,7 +474,7 @@ function Results({
               </h2>
               <p className="mt-1 text-sm text-muted-foreground">
                 {formatDate(last.range.start)} a {formatDate(last.range.end)} ·{" "}
-                {filePage ? "Leitura às" : "Consulta às"}{" "}
+                {hasLocal ? "Última leitura local às" : "Consulta às"}{" "}
                 {new Date(last.checkedAt).toLocaleTimeString("pt-BR", {
                   timeZone: "America/Sao_Paulo",
                   hour: "2-digit",
@@ -426,18 +495,65 @@ function Results({
               </div>
             )}
           </div>
-          {groups.length>0 && cases.isSuccess && <div className="flex flex-wrap items-center gap-3 text-sm">
-            <select className="max-w-full rounded-md border bg-background p-2" aria-label="Situação do cadastro" value={mode} onChange={e=>setMode(e.target.value)}>
-              <option value="all">Todos os processos ({groups.length})</option>
-              <option value="new">Novos com OAB confirmada ({groups.filter(g=>g.confirmed&&!existing.has(g.cnj)).length})</option>
-              <option value="known">Já cadastrados ({groups.filter(g=>existing.has(g.cnj)).length})</option>
-              <option value="pending">Conferir inscrição ({groups.filter(g=>!g.confirmed).length})</option>
-            </select>
-            <button className="underline min-h-11" disabled={!shown.length} onClick={async()=>{
-              try{const XLSX=await import("xlsx");const wb=XLSX.utils.book_new();
-              XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(shown.map(g=>({Processo:displayCnj(g.cnj),Tribunal:g.latest.tribunal,Órgão:g.latest.orgao,Data:g.latest.date,Publicações:g.notices.length,OAB:g.confirmed?"Confirmada":"Conferir",Cadastro:existing.has(g.cnj)?"Existente":"Novo",Origem:filePage?"Arquivo importado":"DJEN"}))),"Radar");XLSX.writeFile(wb,"Radar-OAB.xlsx")}catch{setImportError("Falha ao gerar planilha do Radar.")}
-            }}>Exportar resultados visíveis</button>
-          </div>}
+          {groups.length > 0 && cases.isSuccess && (
+            <div className="flex flex-wrap items-center gap-3 text-sm">
+              <select
+                className="max-w-full rounded-md border bg-background p-2"
+                aria-label="Situação do cadastro"
+                value={mode}
+                onChange={(e) => setMode(e.target.value)}
+              >
+                <option value="all">Todos os processos ({groups.length})</option>
+                <option value="new">
+                  Novos com OAB confirmada (
+                  {groups.filter((g) => g.confirmed && !existing.has(g.cnj)).length})
+                </option>
+                <option value="known">
+                  Já cadastrados ({groups.filter((g) => existing.has(g.cnj)).length})
+                </option>
+                <option value="pending">
+                  Conferir inscrição ({groups.filter((g) => !g.confirmed).length})
+                </option>
+              </select>
+              <button
+                className="underline min-h-11"
+                disabled={!shown.length}
+                onClick={async () => {
+                  try {
+                    const XLSX = await import("xlsx");
+                    const wb = XLSX.utils.book_new();
+                    XLSX.utils.book_append_sheet(
+                      wb,
+                      XLSX.utils.json_to_sheet(
+                        shown.map((g) => ({
+                          Processo: displayCnj(g.cnj),
+                          Tribunal: g.latest.tribunal,
+                          Órgão: g.latest.orgao,
+                          Data: g.latest.date,
+                          Publicações: g.notices.length,
+                          OAB: g.confirmed ? "Confirmada" : "Conferir",
+                          Cadastro: existing.has(g.cnj) ? "Existente" : "Novo",
+                          Origem: [
+                            ...new Set(
+                              g.notices.flatMap((n) => [
+                                ...(provenances.get(radarNoticeKey(n)) ?? []),
+                              ]),
+                            ),
+                          ].join(" | "),
+                        })),
+                      ),
+                      "Radar",
+                    );
+                    XLSX.writeFile(wb, "Radar-OAB.xlsx");
+                  } catch {
+                    setImportError("Falha ao gerar planilha do Radar.");
+                  }
+                }}
+              >
+                Exportar resultados visíveis
+              </button>
+            </div>
+          )}
           {excluded > 0 && (
             <p className="text-sm text-muted-foreground">
               {excluded} registro(s) fora do período, sem CNJ válido ou com inscrição divergente
@@ -513,6 +629,9 @@ function Results({
                         <p className="font-medium">
                           {formatDate(n.date)} · {n.kind}
                         </p>
+                        <p className="text-xs text-muted-foreground">
+                          {[...(provenances.get(radarNoticeKey(n)) ?? [])].join(" · ")}
+                        </p>
                         <p>
                           {n.snippet}
                           {n.snippet.length === 600 ? "…" : ""}
@@ -540,7 +659,7 @@ function Results({
               cadastrar.
             </p>
           )}
-          {!filePage && q.hasNextPage ? (
+          {!q.error && q.hasNextPage ? (
             <Button
               disabled={q.isFetching}
               variant="outline"
@@ -548,7 +667,7 @@ function Results({
             >
               Carregar mais publicações
             </Button>
-          ) : last.more ? (
+          ) : last.more || hasLocal ? (
             <p role="alert">
               Consulta parcial. Reduza o período para conferir as demais publicações.
             </p>
