@@ -1,5 +1,5 @@
-import { ThemeToggle } from "@/components/theme-toggle";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { JurisHeader } from "@/components/JurisHeader";
+import { createFileRoute } from "@tanstack/react-router";
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,7 +10,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable";
 import { useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, Mail, Lock, MailCheck, KeyRound } from "lucide-react";
+import { Mail, Lock, MailCheck, KeyRound } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -489,15 +489,7 @@ function AuthPage() {
 
   return (
     <div className="jm-login relative flex min-h-dvh flex-col bg-background">
-      <header className="flex w-full items-center justify-between border-b bg-card px-3 py-2 sm:px-8 sm:py-3">
-        <Button variant="ghost" size="sm" asChild className="gap-2">
-          <Link to="/">
-            <IconBox icon={ArrowLeft} size="xs" bgColor="bg-muted" iconColor="text-foreground" />
-            Voltar à página inicial
-          </Link>
-        </Button>
-        <ThemeToggle />
-      </header>
+      <JurisHeader login user={Boolean(user)} />
 
       <div className="flex flex-1 flex-col items-center justify-center px-5 py-8 sm:pb-20">
         <div className="w-full max-w-[410px] space-y-6">

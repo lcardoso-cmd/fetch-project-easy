@@ -1,7 +1,7 @@
 import { JurisMindLogo } from "@/components/brand/jurismind-mark";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useState, useRef } from "react";
-import { ThemeToggle } from "@/components/theme-toggle";
+import { useEffect, useState } from "react";
+import { JurisHeader } from "@/components/JurisHeader";
 import { OfficeInvite } from "@/components/marketing/office-invite";
 import { ProcessAgentDemo } from "@/components/marketing/process-agent-demo";
 import { OFFICE, PITCH, DEMO_PANELS } from "@/lib/marketing/pitch-content";
@@ -164,10 +164,9 @@ const analysisSteps = [
 function LandingPage() {
   const { user, isLoading } = useAuth();
   const [open, setOpen] = useState(false);
-  const [menu, setMenu] = useState(false);
   const [step, setStep] = useState(0);
   const [area, setArea] = useState(0);
-  const menuButton = useRef<HTMLButtonElement>(null);
+
   const panel = DEMO_PANELS[area];
   useEffect(() => {
     const onHash = () => {
@@ -185,24 +184,6 @@ function LandingPage() {
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
   }, [user, isLoading]);
-  useEffect(() => {
-    if (!menu) return;
-    const escape = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        setMenu(false);
-        menuButton.current?.focus();
-      }
-    };
-    const close = (e: MouseEvent) => {
-      if (!menuButton.current?.contains(e.target as Node)) setMenu(false);
-    };
-    document.addEventListener("keydown", escape);
-    document.addEventListener("click", close);
-    return () => {
-      document.removeEventListener("keydown", escape);
-      document.removeEventListener("click", close);
-    };
-  }, [menu]);
   const access = user ? (
     <Link to="/painel" className="btn">
       Abrir meu painel
@@ -213,36 +194,9 @@ function LandingPage() {
     </button>
   );
   return (
-    <div className="jm-home" id="inicio">
-      <header>
-        <div className="wrap row spread">
-          <Brand />
-          <nav id="navigation" className={menu ? "open" : ""} aria-label="Navegação principal">
-            <a href="#demo">Demonstração</a>
-            <a href="#rag">Como funciona</a>
-            <a href="#plataforma">Escritório</a>
-            <a href="#duvidas">Dúvidas</a>
-          </nav>
-          <div className="actions">
-            <ThemeToggle />
-            {user ? <Link to="/painel">Painel</Link> : <Link to="/entrar">Entrar</Link>}
-            {!user && access}
-            <button
-              type="button"
-              ref={menuButton}
-              className="mobile"
-              aria-label="Menu"
-              aria-expanded={menu}
-              aria-controls="navigation"
-              onClick={() => setMenu((v) => !v)}
-            >
-              <svg aria-hidden="true" viewBox="0 0 24 24">
-                <path d="M3 6h18M3 12h18M3 18h18" />
-              </svg>
-            </button>
-          </div>
-        </div>
-      </header>
+    <div id="inicio">
+      <JurisHeader user={Boolean(user)} inviteAction={()=>setOpen(true)} />
+      <div className="jm-home">
       <main>
         <section className="first" id="agente">
           <div className="wrap opening">
@@ -572,6 +526,7 @@ function LandingPage() {
           </div>
         </div>
       </footer>
+      </div>
       {!user && <OfficeInvite open={open} onOpenChange={setOpen} />}
     </div>
   );
