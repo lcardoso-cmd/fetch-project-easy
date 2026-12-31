@@ -1,15 +1,5 @@
 import * as XLSX from "xlsx";
-import { displayCnj, groupNotices, radarNoticeKey } from "./radar";
-
-export const djenDateLabel = "Disponibilização no DJEN";
-export const djenDateNote =
-  "A data informada é de disponibilização no DJEN, não corresponde à data legal de publicação prevista na Lei nº 11.419/2006, art. 4º, §§ 3º e 4º, nem indica o início de prazo processual. O Radar não calcula prazos.";
-
-export function radarCoverageText(partial: boolean) {
-  return partial
-    ? "Cobertura parcial ou não demonstrada. Não é possível assegurar cobertura integral ou atualidade."
-    : "Resultados retornados pela consulta. A cobertura integral e a atualidade não são certificadas.";
-}
+import { displayCnj, groupNotices, radarNoticeKey, djenDateLabel, djenDateNote, djenSourceNote, radarCoverageText } from "./radar";
 
 export type RadarExportOptions = {
   groups: ReturnType<typeof groupNotices>;
@@ -20,8 +10,6 @@ export type RadarExportOptions = {
 };
 
 const absentLink = "Sem link individual informado; confira a comunicação no DJEN.";
-export const djenSourceNote =
-  "A presença de um link indicado pela fonte não comprova que a comunicação foi conferida; sua ausência também não comprova verificação. Arquivos locais não são certificados pelo Radar.";
 
 export function buildRadarWorkbook({ groups, existing, provenances, range, partial }: RadarExportOptions) {
   const workbook = XLSX.utils.book_new();
