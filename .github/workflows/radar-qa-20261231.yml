@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - qa/radar-disponibilizacao-20261231
+      - qa/jm-dual-case-20270101
 permissions:
   contents: read
 jobs:
