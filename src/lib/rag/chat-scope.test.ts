@@ -70,3 +70,70 @@ describe("Entrada compartilhada das rotas de chat",()=>{
     expect(mocks.embed).not.toHaveBeenCalled();
   });
 });
+
+
+describe("Contexto documental por processo (fixture sintética, sem inferência)", () => {
+  const inputs = [
+    { id: "case-a", doc: "doc-a", filename: "QA-A.pdf", page: 2, folio: 14,
+      content: "Caso A. Março R$ 100,00. Abril R$ 300,00. FIM_FONTE_A",
+      marker: "FIM_FONTE_A", wrong: "FIM_FONTE_B", history: "HISTORICO_APENAS_A" },
+    { id: "case-b", doc: "doc-b", filename: "QA-B.pdf", page: 4, folio: 38,
+      content: "Caso B. Março R$ 700,00. Abril R$ 200,00. FIM_FONTE_B",
+      marker: "FIM_FONTE_B", wrong: "FIM_FONTE_A", history: "HISTORICO_APENAS_B" },
+  ];
+  const mixed = inputs.map((x) => ({
+    id: "chunk-" + x.doc, document_id: x.doc, chunk_index: 0,
+    content: x.content, source_kind: "text", page_start: x.page, page_end: x.page,
+    section_title: null, metadata: { folio: x.folio, folio_verified: true },
+    fts_rank: 0.9, vector_similarity: 0.9,
+  }));
+  function dbFor(x: typeof inputs[number]) {
+    const rpc = vi.fn(async (_fn: string, _args: Record<string,unknown>) => ({data: mixed, error: null}));
+    const calls: { table: string; method: string; args: unknown[] }[] = [];
+    const from = vi.fn((table: string) => {
+      const q: Record<string, unknown> = {};
+      for (const method of ["select","eq","in","order","limit","textSearch","ilike","gte","lte","or","neq"]) {
+        q[method] = (...args: unknown[]) => { calls.push({table,method,args}); return q; };
+      }
+      q.maybeSingle = async () => ({data:{id:x.id,title:"Escritório fictício: "+x.id,description:"",summary:""},error:null});
+      const rows = table === "documents" ? [{id:x.doc,filename:x.filename,processing_status:"ready",
+        updated_at:"2027-01-01T00:00:00Z",document_chunks:[{id:"chunk-"+x.doc,count:1}],
+        page_offset:0,page_count:5,part_index:null,part_count:null}] : table === "document_chunks" ? mixed : [];
+      q.then = (resolve: (v: unknown) => unknown) => Promise.resolve({data:rows,error:null}).then(resolve);
+      return q;
+    });
+    return { rpc,from,calls };
+  }
+  it("mantém o documento e a página do caso mesmo quando o índice devolve ambos os casos", async () => {
+    for (const x of [inputs[0],inputs[1],inputs[0]]) {
+      // Simula a troca de processo e novo carregamento da camada de RAG, não o navegador.
+      const db = dbFor(x);
+      const run = await prepareRagRun({supabase:db,userId:"qa-user",organizationId:"qa-office",
+        data:{case_id:x.id,question:"Qual mês teve o maior valor?",model_tier:"fast",selected_doc_ids:[x.doc]}});
+      expect(run.citations.map(c=>({id:c.document_id,page:c.page,filename:c.filename})))
+        .toEqual([{id:x.doc,page:x.page,filename:x.filename}]);
+      expect(run.contextBlock).toContain(x.marker);
+      expect(run.contextBlock).not.toContain(x.wrong);
+      expect(db.rpc.mock.calls[0][1]).toMatchObject({filter_organization_id:"qa-office",
+        filter_case_id:x.id,filter_doc_ids:[x.doc]});
+      expect(db.calls).toContainEqual({table:"documents",method:"eq",args:["case_id",x.id]});
+      expect(db.calls).toContainEqual({table:"documents",method:"eq",args:["organization_id","qa-office"]});
+      expect(await run.executor("read_document_pages",{document_id:x.doc,page_from:x.page,page_to:x.page}))
+        .not.toHaveProperty("error");
+    }
+  });
+  it("preserva contexto do caso nas perguntas de seguimento e não introduz fonte de maio",async()=>{
+    for (const x of inputs) {
+      const db = dbFor(x);
+      mocks.book.mockResolvedValueOnce({revision:1,items:[],internal:[],seen:{},by:"",at:"",event:""});
+      const run=await prepareRagRun({supabase:db,userId:"qa-user",organizationId:"qa-office",
+        data:{case_id:x.id,question:"Quanto menor foi o outro mês?",model_tier:"fast",
+          history:[{role:"assistant",content:x.history}]}});
+      expect(JSON.stringify(run.messages)).toContain(x.history);
+      expect(run.contextBlock).toContain(x.marker);
+      expect(run.contextBlock).not.toContain(x.wrong);
+      expect(run.contextBlock).not.toMatch(/Maio R\$/);
+      // Sem geração de modelo: este teste certifica somente a entrada documental e o histórico fornecido.
+    }
+  });
+});
