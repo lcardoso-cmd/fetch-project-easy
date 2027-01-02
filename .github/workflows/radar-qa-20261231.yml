@@ -4,6 +4,7 @@ on:
     branches:
       - qa/radar-disponibilizacao-20261231
       - qa/jm-dual-case-20270101
+      - qa/jm-stale-selection-20270101
 permissions:
   contents: read
 jobs:
