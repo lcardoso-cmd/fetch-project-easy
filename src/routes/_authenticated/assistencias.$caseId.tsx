@@ -41,7 +41,7 @@ import { ClipboardCheck } from "lucide-react";
 import type { MatterKind } from "@/lib/practice-labels";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { isDocUsable } from "@/lib/documents/usable";
-import { addFreshReadySelection, toggleReadySelection } from "@/lib/documents/chat-selection";
+import { addFreshReadySelection, toggleReadySelection, unavailableSelectedIds } from "@/lib/documents/chat-selection";
 
 const AnalysisBoard = lazy(()=>import("@/components/cases/analysis-board"));
 const TABS = ["visao-geral", "analise", "documentos", "producao", "prazos", "atividade"] as const;
@@ -136,11 +136,15 @@ function CaseWorkspacePage() {
 
   const seenReadyRef = useRef<Set<string>>(new Set());
   useEffect(() => {
+    // An unavailable selection needs a deliberate recovery, not silently added sources.
+    if (unavailableSelectedIds(selectedDocIds, readyDocIds).length > 0) {
+      selectionExplicitRef.current = true;
+    }
     const fresh = readyDocIds.filter((id) => !seenReadyRef.current.has(id));
     if (fresh.length === 0) return;
     fresh.forEach((id) => seenReadyRef.current.add(id));
     setSelectedDocIds((prev) => addFreshReadySelection(prev, fresh, selectionExplicitRef.current));
-  }, [readyDocIds]);
+  }, [readyDocIds, selectedDocIds]);
 
   // ── JurisMind AI: ação principal do caso (painel lateral) ──
   const { hasOrgPermission } = useAccess();
