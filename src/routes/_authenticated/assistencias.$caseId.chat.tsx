@@ -15,7 +15,7 @@ import { useAccess } from "@/hooks/use-access";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { isDocUsable } from "@/lib/documents/usable";
-import { addFreshReadySelection, toggleReadySelection } from "@/lib/documents/chat-selection";
+import { addFreshReadySelection, toggleReadySelection, unavailableSelectedIds } from "@/lib/documents/chat-selection";
 
 const searchSchema = z.object({ thread: z.string().uuid().optional() });
 
@@ -113,11 +113,15 @@ function CaseChatFullPage() {
 
   const seen = useRef<Set<string>>(new Set());
   useEffect(() => {
+    // An unavailable selection needs a deliberate recovery, not silently added sources.
+    if (unavailableSelectedIds(selectedDocIds, readyDocIds).length > 0) {
+      selectionExplicitRef.current = true;
+    }
     const fresh = readyDocIds.filter((id) => !seen.current.has(id));
     if (fresh.length === 0) return;
     fresh.forEach((id) => seen.current.add(id));
     setSelectedDocIds((prev) => addFreshReadySelection(prev, fresh, selectionExplicitRef.current));
-  }, [readyDocIds]);
+  }, [readyDocIds, selectedDocIds]);
 
   if (!accessLoading && !canUseAi) {
     return (
