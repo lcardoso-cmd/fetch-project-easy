@@ -41,6 +41,7 @@ import { ClipboardCheck } from "lucide-react";
 import type { MatterKind } from "@/lib/practice-labels";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { isDocUsable } from "@/lib/documents/usable";
+import { addFreshReadySelection, toggleReadySelection } from "@/lib/documents/chat-selection";
 
 const AnalysisBoard = lazy(()=>import("@/components/cases/analysis-board"));
 const TABS = ["visao-geral", "analise", "documentos", "producao", "prazos", "atividade"] as const;
@@ -115,30 +116,30 @@ function CaseWorkspacePage() {
 
   // Seleção compartilhada entre lista de documentos e JurisMind AI
   const [selectedDocIds, setSelectedDocIds] = useState<Set<string>>(new Set());
-  const toggleSelect = (id: string) =>
-    setSelectedDocIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
+  const selectionExplicitRef = useRef(false);
+  const toggleSelect = (id: string) => {
+    selectionExplicitRef.current = true;
+    setSelectedDocIds((prev) => toggleReadySelection(prev, id, readyDocIds));
+  };
   const readyDocIds = useMemo(
     () => docs.filter((d) => isDocUsable(d.processing_status)).map((d) => d.id),
     [docs],
   );
-  const selectAll = () => setSelectedDocIds(new Set(readyDocIds));
-  const deselectAll = () => setSelectedDocIds(new Set());
+  const selectAll = () => {
+    selectionExplicitRef.current = true;
+    setSelectedDocIds(new Set(readyDocIds));
+  };
+  const deselectAll = () => {
+    selectionExplicitRef.current = true;
+    setSelectedDocIds(new Set());
+  };
 
   const seenReadyRef = useRef<Set<string>>(new Set());
   useEffect(() => {
     const fresh = readyDocIds.filter((id) => !seenReadyRef.current.has(id));
     if (fresh.length === 0) return;
     fresh.forEach((id) => seenReadyRef.current.add(id));
-    setSelectedDocIds((prev) => {
-      const next = new Set(prev);
-      fresh.forEach((id) => next.add(id));
-      return next;
-    });
+    setSelectedDocIds((prev) => addFreshReadySelection(prev, fresh, selectionExplicitRef.current));
   }, [readyDocIds]);
 
   // ── JurisMind AI: ação principal do caso (painel lateral) ──
@@ -474,7 +475,7 @@ function CaseWorkspacePage() {
         <TabsContent value="analise" className="min-w-0">
           {canUseAi ? <Suspense fallback={<p>Abrindo análise…</p>}><AnalysisBoard key={caseId} caseId={caseId} title={caseData.title}
             signal={docs.map(d=>d.id+":"+d.processing_status+":"+d.indexed_chunks).join("|")}
-            ask={(prompt,ids)=>{setSelectedDocIds(new Set(ids));setAiThreadId(null);openAi(prompt)}}/></Suspense> : <p>Seu perfil não tem acesso à análise.</p>}
+            ask={(prompt,ids)=>{selectionExplicitRef.current=true;setSelectedDocIds(new Set(ids));setAiThreadId(null);openAi(prompt)}}/></Suspense> : <p>Seu perfil não tem acesso à análise.</p>}
         </TabsContent>
         <TabsContent value="documentos">
           <DocumentList
