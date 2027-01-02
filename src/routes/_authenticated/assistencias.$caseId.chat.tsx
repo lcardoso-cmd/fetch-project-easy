@@ -15,6 +15,7 @@ import { useAccess } from "@/hooks/use-access";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { isDocUsable } from "@/lib/documents/usable";
+import { addFreshReadySelection, toggleReadySelection } from "@/lib/documents/chat-selection";
 
 const searchSchema = z.object({ thread: z.string().uuid().optional() });
 
@@ -96,26 +97,26 @@ function CaseChatFullPage() {
     [docs],
   );
   const [selectedDocIds, setSelectedDocIds] = useState<Set<string>>(new Set());
-  const toggleSelect = (id: string) =>
-    setSelectedDocIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  const selectAll = () => setSelectedDocIds(new Set(readyDocIds));
-  const deselectAll = () => setSelectedDocIds(new Set());
+  const selectionExplicitRef = useRef(false);
+  const toggleSelect = (id: string) => {
+    selectionExplicitRef.current = true;
+    setSelectedDocIds((prev) => toggleReadySelection(prev, id, readyDocIds));
+  };
+  const selectAll = () => {
+    selectionExplicitRef.current = true;
+    setSelectedDocIds(new Set(readyDocIds));
+  };
+  const deselectAll = () => {
+    selectionExplicitRef.current = true;
+    setSelectedDocIds(new Set());
+  };
 
   const seen = useRef<Set<string>>(new Set());
   useEffect(() => {
     const fresh = readyDocIds.filter((id) => !seen.current.has(id));
     if (fresh.length === 0) return;
     fresh.forEach((id) => seen.current.add(id));
-    setSelectedDocIds((prev) => {
-      const next = new Set(prev);
-      fresh.forEach((id) => next.add(id));
-      return next;
-    });
+    setSelectedDocIds((prev) => addFreshReadySelection(prev, fresh, selectionExplicitRef.current));
   }, [readyDocIds]);
 
   if (!accessLoading && !canUseAi) {
