@@ -725,7 +725,7 @@ export function DocumentList({
           <Checkbox
             className="mt-0.5 shrink-0"
             checked={selectedDocIds.has(d.id)}
-            disabled={!ready}
+            disabled={!ready && !selectedDocIds.has(d.id)}
             onCheckedChange={() => onToggleSelect(d.id)}
             aria-label={`Usar ${label} nas perguntas`}
           />
