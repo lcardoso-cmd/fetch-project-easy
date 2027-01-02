@@ -108,6 +108,7 @@ import {
 } from "@/components/chat/artifact-cards";
 import { toast } from "sonner";
 import { isDocUsable, isReading } from "@/lib/documents/usable";
+import { unavailableSelectedIds } from "@/lib/documents/chat-selection";
 import { SourcesBlock } from "@/components/chat/sources-block";
 
 
@@ -1342,6 +1343,11 @@ export function JurisMindChat({
     () => documents.filter((d) => isDocUsable(d.processing_status)),
     [documents],
   );
+  const unavailableIds = useMemo(
+    () => unavailableSelectedIds(selectedDocIds, readyDocs.map((d) => d.id)),
+    [selectedDocIds, readyDocs],
+  );
+  const availableSelectedCount = selectedDocIds.size - unavailableIds.length;
   const pendingDocs = useMemo(
     () =>
       documents.filter(
@@ -1375,6 +1381,10 @@ export function JurisMindChat({
   const send = async (overridePrompt?: string) => {
     const q = (overridePrompt ?? input).trim();
     if ((!q && images.length === 0) || busy) return;
+    if (unavailableIds.length > 0) {
+      toast.error("Remova os documentos indisponíveis da seleção antes de perguntar.");
+      return;
+    }
     reader.read();
     if (!overridePrompt) setInput("");
     const sentImages = images;
@@ -1686,7 +1696,7 @@ export function JurisMindChat({
               <div>
                 <h3 className="font-heading text-base font-semibold">Documentos do caso</h3>
                 <p className="text-xs text-muted-foreground">
-                  {selectedDocIds.size} de {readyDocs.length} usados na resposta
+                  {availableSelectedCount} de {readyDocs.length} disponíveis selecionados
                 </p>
               </div>
               <div className="flex items-center gap-2">
@@ -1959,11 +1969,13 @@ export function JurisMindChat({
               <JurisMindLogo height={25} className="hidden lg:block" />
               <p className="truncate text-[15px] font-semibold lg:hidden" title={caseInfo.title}>{caseInfo.title}</p>
               <p className="truncate text-2xs text-muted-foreground sm:text-xs">
-                <span className="sm:hidden">{selectedDocIds.size} de {readyDocs.length} docs.</span>
+                <span className="sm:hidden">{availableSelectedCount} de {readyDocs.length} docs.</span>
                 <span className="hidden sm:inline">
-                  {selectedDocIds.size > 0
-                    ? `${selectedDocIds.size} de ${readyDocs.length} ${selectedDocIds.size === 1 ? "selecionado" : "selecionados"}`
-                    : "Nenhum documento selecionado"}
+                  {unavailableIds.length > 0
+                    ? `${availableSelectedCount} disponíveis · ${unavailableIds.length} indisponíveis`
+                    : availableSelectedCount > 0
+                      ? `${availableSelectedCount} de ${readyDocs.length} ${availableSelectedCount === 1 ? "selecionado" : "selecionados"}`
+                      : "Nenhum documento selecionado"}
                 </span>
               </p>
             </div>
@@ -2201,6 +2213,21 @@ export function JurisMindChat({
             <div className="mx-auto max-w-3xl">
 
             <div className="hidden lg:block">{suggestions}</div>
+            {unavailableIds.length > 0 && (
+              <div role="alert" className="mb-2 rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-xs text-foreground">
+                <p className="font-medium">Há {unavailableIds.length} {unavailableIds.length === 1 ? "documento indisponível" : "documentos indisponíveis"} na seleção.</p>
+                <p className="mt-1">Aguarde a releitura ou remova os indisponíveis. Os demais selecionados serão mantidos; se nenhum restar, não serão consultados documentos.</p>
+                <ul className="mt-1 max-h-16 overflow-y-auto text-muted-foreground">
+                  {unavailableIds.map((id, index) => (
+                    <li key={id} className="break-words">{documents.find((d) => d.id === id)?.filename ?? `Documento não disponível na lista ${index + 1}`}</li>
+                  ))}
+                </ul>
+                <Button type="button" size="sm" variant="outline" className="mt-2 h-8" disabled={busy}
+                  onClick={() => unavailableIds.forEach(onToggleSelect)}>
+                  Remover indisponíveis da seleção
+                </Button>
+              </div>
+            )}
             {images.length > 0 && (
               <div className="mb-2 flex flex-wrap gap-2">
                 {images.map((src, idx) => (
@@ -2519,7 +2546,7 @@ export function JurisMindChat({
               ) : (
                 <Button
                   onClick={() => void send()}
-                  disabled={!input.trim() && images.length === 0}
+                  disabled={unavailableIds.length > 0 || (!input.trim() && images.length === 0)}
                   size="icon"
                   aria-label="Enviar pergunta"
                   className="h-11 w-11 shrink-0"
